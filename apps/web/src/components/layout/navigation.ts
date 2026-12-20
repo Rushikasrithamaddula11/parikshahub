@@ -23,6 +23,7 @@ export interface NavItem {
   label: string;
   to: string;
   icon: LucideIcon;
+  service?: string;
   description: string;
   allowedRoles: PortalRole[];
 }
