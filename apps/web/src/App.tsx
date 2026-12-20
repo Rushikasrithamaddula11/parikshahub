@@ -62,6 +62,41 @@ export function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
 
+            {/* Keep each role's advertised home URL routable after sign-in. */}
+            <Route path="/student" element={<DashboardLayout />}>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<RoleProtected><DashboardOverviewPage /></RoleProtected>} />
+              <Route path="application" element={<RoleProtected><CandidateApplicationPage /></RoleProtected>} />
+              <Route path="payment" element={<RoleProtected><PaymentsPage /></RoleProtected>} />
+              <Route path="admit-card" element={<RoleProtected><AdmitCardPage /></RoleProtected>} />
+              <Route path="objections" element={<RoleProtected><AnswerKeysPage /></RoleProtected>} />
+              <Route path="support" element={<RoleProtected><HelpdeskPage /></RoleProtected>} />
+            </Route>
+
+            <Route path="/admin" element={<DashboardLayout />}>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<RoleProtected><DashboardOverviewPage /></RoleProtected>} />
+              <Route path="applications" element={<RoleProtected><ApplicationsPage /></RoleProtected>} />
+              <Route path="payments" element={<RoleProtected><PaymentsPage /></RoleProtected>} />
+              <Route path="centres" element={<RoleProtected><ExamCentresPage /></RoleProtected>} />
+              <Route path="allocation" element={<RoleProtected><AdminAllocationDashboardPage /></RoleProtected>} />
+              <Route path="admit-cards" element={<RoleProtected><AdmitCardPage /></RoleProtected>} />
+              <Route path="scanning" element={<RoleProtected><ScanningDashboardPage /></RoleProtected>} />
+              <Route path="answer-keys" element={<RoleProtected><AnswerKeysPage /></RoleProtected>} />
+              <Route path="objections" element={<RoleProtected><ObjectionsPage /></RoleProtected>} />
+              <Route path="scoring" element={<RoleProtected><ScoringNormalisationPage /></RoleProtected>} />
+              <Route path="results" element={<RoleProtected><ResultsPublicationPage /></RoleProtected>} />
+              <Route path="helpdesk" element={<RoleProtected><HelpdeskPage /></RoleProtected>} />
+              <Route path="notifications" element={<RoleProtected><NotificationOperationsPage /></RoleProtected>} />
+              <Route path="departments" element={<RoleProtected><DepartmentOperationsPage /></RoleProtected>} />
+            </Route>
+
+            <Route path="/super-admin" element={<DashboardLayout />}>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<RoleProtected><SystemHealthPage /></RoleProtected>} />
+              <Route path="health" element={<RoleProtected><SystemHealthPage /></RoleProtected>} />
+            </Route>
+
             <Route path="/dashboard" element={<DashboardLayout />}>
               <Route index element={<RoleProtected><DashboardOverviewPage /></RoleProtected>} />
               <Route path="register" element={<RoleProtected><CandidateApplicationPage /></RoleProtected>} />
