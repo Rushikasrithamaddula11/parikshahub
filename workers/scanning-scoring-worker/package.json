@@ -1,0 +1,18 @@
+{
+  "name": "@parikshahub/scanning-scoring-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PARIKSHAHUB Worker 2: Background processor for answer sheet scanning and scoring jobs.",
+  "main": "dist/worker.js",
+  "scripts": {
+    "dev": "tsx watch src/worker.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/worker.js",
+    "scenario:phase4": "tsx src/scenario-runner.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@parikshahub/shared": "0.1.0",
+    "dotenv": "^16.4.5"
+  }
+}

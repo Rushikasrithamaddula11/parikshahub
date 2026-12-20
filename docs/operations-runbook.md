@@ -1,0 +1,3 @@
+# Operations runbook
+
+Infrastructure only: copy `.env.example` to `.env`, set local credentials, then run `npm run infra:up`; stop with `npm run infra:down`. This starts PostgreSQL, Redis, RabbitMQ and MinIO only. Start services individually using the npm `dev:*` scripts. Apply each service migration only after configuring its `DATABASE_URL` and checking the target database. Back up PostgreSQL with `pg_dump` and MinIO data separately. Check RabbitMQ management UI and service `/health` endpoints. Production backup, monitoring, alerting, delayed retry and DLQ replay procedures need operational ownership before deployment.

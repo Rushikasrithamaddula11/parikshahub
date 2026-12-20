@@ -1,0 +1,551 @@
+// =============================================================================
+// PARIKSHAHUB — Service 3: Evaluation & Results Database Schema (Phase 2 + 4)
+// Strictly owns the `parikshahub_evaluation` PostgreSQL database.
+// Rules: +1 correct, -0.25 wrong, 0 blank, +1 dropped, multi-correct accepted.
+// Objection fee: ₹100 (10000 paise) with refund tracking.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AnswerKeyStage {
+  DRAFT
+  PROVISIONAL
+  REVISED
+  FINAL
+}
+
+enum ObjectionStatus {
+  PENDING_PAYMENT
+  SUBMITTED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+}
+
+enum ObjectionPaymentStatus {
+  INITIATED
+  SUCCEEDED
+  FAILED
+  REFUND_INITIATED
+  REFUNDED
+}
+
+enum ScoringJobType {
+  INITIAL_SCORING
+  RECALCULATION
+  MANUAL_CORRECTION
+}
+
+enum ScoringJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  SUPERSEDED
+  WITHHELD
+}
+
+enum ScanBatchUploadStatus {
+  UPLOADING
+  INTERRUPTED
+  COMPLETED
+  DUPLICATE_DETECTED
+  FAILED
+}
+
+enum SheetUploadStatus {
+  PENDING
+  UPLOADED
+  FAILED
+}
+
+enum SheetProcessingStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  REVIEW_REQUIRED
+  FAILED
+}
+
+enum SheetReviewStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+  CORRECTED
+}
+
+enum QuestionEvaluationStatus {
+  CORRECT
+  WRONG
+  UNANSWERED
+  DROPPED
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+model ExamPaper {
+  id            String         @id @default(uuid())
+  examCycleCode String
+  paperCode     String
+  shiftCode     String
+  title         String
+  totalMarks    Decimal        @db.Decimal(7, 2)
+  questionCount Int            @default(150)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  questions     ExamQuestion[]
+  answerKeys    AnswerKey[]
+  answerSheets  AnswerSheet[]
+
+  @@unique([examCycleCode, paperCode, shiftCode])
+}
+
+model ExamQuestion {
+  id                 String                  @id @default(uuid())
+  paperId            String
+  questionNo         Int
+  sectionName        String?
+  questionType       String                  @default("MCQ_SINGLE")
+  maxMarks           Decimal                 @default(1.00) @db.Decimal(4, 2)
+  negativeMarks      Decimal                 @default(0.25) @db.Decimal(4, 2)
+
+  paper              ExamPaper               @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  acceptedAnswers    AcceptedAnswer[]
+  droppedEntries     DroppedQuestion[]
+  objections         AnswerObjection[]
+  questionResponses  SheetQuestionResponse[]
+
+  @@unique([paperId, questionNo])
+}
+
+model ScanBatch {
+  id              String                @id @default(uuid())
+  externalBatchId String                @unique
+  sourceAgency    String
+  totalFiles      Int
+  uploadedFiles   Int                   @default(0)
+  processedFiles  Int                   @default(0)
+  failedFiles     Int                   @default(0)
+  batchChecksum   String                @unique
+  status          ScanBatchUploadStatus @default(UPLOADING)
+  startedAt       DateTime              @default(now())
+  completedAt     DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  chunks          ScanUploadChunk[]
+  answerSheets    AnswerSheet[]
+
+  @@index([status, sourceAgency])
+}
+
+model ScanUploadChunk {
+  id            String            @id @default(uuid())
+  scanBatchId   String
+  chunkNumber   Int
+  chunkChecksum String
+  storageKey    String            @unique
+  uploadStatus  SheetUploadStatus @default(UPLOADED)
+  sizeBytes     Int               @default(0)
+  uploadedAt    DateTime          @default(now())
+
+  scanBatch     ScanBatch         @relation(fields: [scanBatchId], references: [id], onDelete: Cascade)
+
+  @@unique([scanBatchId, chunkNumber])
+}
+
+model AnswerSheet {
+  id                 String                @id @default(uuid())
+  candidateId        String
+  applicationId      String
+  examShiftId        String
+  examPaperId        String
+  scanBatchId        String
+  storageBucket      String                @default("answer-sheets")
+  storageKey         String                @unique
+  fileChecksum       String                @unique
+  uploadStatus       SheetUploadStatus     @default(UPLOADED)
+  processingStatus   SheetProcessingStatus @default(PENDING)
+  reviewStatus       SheetReviewStatus     @default(NOT_REQUIRED)
+  extractedResponses Json?
+  ocrConfidence      Decimal?              @db.Decimal(5, 2)
+  ocrAdapterName     String?
+  receivedAt         DateTime              @default(now())
+  processedAt        DateTime?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  examPaper          ExamPaper             @relation(fields: [examPaperId], references: [id], onDelete: Restrict)
+  scanBatch          ScanBatch             @relation(fields: [scanBatchId], references: [id], onDelete: Restrict)
+  sheetScores        SheetScore[]
+  reviewCases        ManualReviewCase[]
+
+  @@unique([candidateId, examShiftId])
+  @@index([processingStatus, reviewStatus])
+  @@index([scanBatchId])
+}
+
+model ManualReviewCase {
+  id                 String              @id @default(uuid())
+  answerSheetId      String
+  reasonCode         String
+  reasonDetails      String
+  originalResponses  Json?
+  correctedResponses Json?
+  status             SheetReviewStatus   @default(PENDING)
+  reviewerId         String?
+  reviewerNotes      String?
+  resolvedAt         DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  answerSheet        AnswerSheet         @relation(fields: [answerSheetId], references: [id], onDelete: Cascade)
+  audits             ManualReviewAudit[]
+
+  @@index([status, createdAt])
+  @@index([answerSheetId])
+}
+
+model ManualReviewAudit {
+  id                 String           @id @default(uuid())
+  reviewCaseId       String
+  reviewerId         String
+  action             String
+  reason             String
+  previousResponses  Json?
+  newResponses       Json?
+  createdAt          DateTime         @default(now())
+
+  reviewCase         ManualReviewCase @relation(fields: [reviewCaseId], references: [id], onDelete: Cascade)
+
+  @@index([reviewCaseId])
+}
+
+model AnswerKey {
+  id               String             @id @default(uuid())
+  paperId          String
+  examCycleCode    String
+  currentVersionNo Int                @default(1)
+  stage            AnswerKeyStage     @default(DRAFT)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  paper            ExamPaper          @relation(fields: [paperId], references: [id], onDelete: Restrict)
+  versions         AnswerKeyVersion[]
+
+  @@unique([paperId])
+  @@index([examCycleCode, stage])
+}
+
+model AnswerKeyVersion {
+  id               String            @id @default(uuid())
+  answerKeyId      String
+  versionNumber    Int
+  stage            AnswerKeyStage
+  changeReason     String?
+  createdBy        String?
+  publishedBy      String?
+  publishedAt      DateTime?
+  createdAt        DateTime          @default(now())
+
+  answerKey        AnswerKey         @relation(fields: [answerKeyId], references: [id], onDelete: Cascade)
+  acceptedAnswers  AcceptedAnswer[]
+  droppedQuestions DroppedQuestion[]
+  objections       AnswerObjection[]
+  scoringJobs      ScoringJob[]
+  sheetScores      SheetScore[]
+
+  @@unique([answerKeyId, versionNumber])
+}
+
+model AcceptedAnswer {
+  id                 String           @id @default(uuid())
+  answerKeyVersionId String
+  questionId         String
+  optionCode         String
+
+  answerKeyVersion   AnswerKeyVersion @relation(fields: [answerKeyVersionId], references: [id], onDelete: Cascade)
+  question           ExamQuestion     @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([answerKeyVersionId, questionId, optionCode])
+}
+
+model DroppedQuestion {
+  id                 String           @id @default(uuid())
+  answerKeyVersionId String
+  questionId         String
+  reason             String
+  createdAt          DateTime         @default(now())
+
+  answerKeyVersion   AnswerKeyVersion @relation(fields: [answerKeyVersionId], references: [id], onDelete: Cascade)
+  question           ExamQuestion     @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([answerKeyVersionId, questionId])
+}
+
+model AnswerObjection {
+  id                 String            @id @default(uuid())
+  answerKeyVersionId String
+  questionId         String
+  candidateId        String
+  proposedOption     String?
+  rationale          String
+  evidenceObjectKey  String?
+  status             ObjectionStatus   @default(PENDING_PAYMENT)
+  resolutionNotes    String?
+  resolvedBy         String?
+  resolvedAt         DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  answerKeyVersion   AnswerKeyVersion  @relation(fields: [answerKeyVersionId], references: [id], onDelete: Restrict)
+  question           ExamQuestion      @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  payment            ObjectionPayment?
+
+  @@unique([candidateId, answerKeyVersionId, questionId])
+  @@index([answerKeyVersionId, status])
+}
+
+model ObjectionPayment {
+  id                 String                 @id @default(uuid())
+  objectionId        String                 @unique
+  idempotencyKey     String                 @unique
+  amountInMinorUnits Int                    @default(10000)
+  currency           String                 @default("INR")
+  status             ObjectionPaymentStatus @default(INITIATED)
+  gatewayReference   String?                @unique
+  refundReference    String?                @unique
+  refundedAt         DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  objection          AnswerObjection        @relation(fields: [objectionId], references: [id], onDelete: Restrict)
+}
+
+model ScoringJob {
+  id                 String           @id @default(uuid())
+  examCycleCode      String
+  jobType            ScoringJobType   @default(INITIAL_SCORING)
+  answerKeyVersionId String
+  status             ScoringJobStatus @default(QUEUED)
+  totalSheets        Int              @default(0)
+  processedSheets    Int              @default(0)
+  failedSheets       Int              @default(0)
+  retryCount         Int              @default(0)
+  startedAt          DateTime?
+  completedAt        DateTime?
+  errorMessage       String?
+  createdAt          DateTime         @default(now())
+
+  answerKeyVersion   AnswerKeyVersion @relation(fields: [answerKeyVersionId], references: [id], onDelete: Restrict)
+  sheetScores        SheetScore[]
+
+  @@index([examCycleCode, status])
+}
+
+model SheetScore {
+  id                 String                  @id @default(uuid())
+  scoringJobId       String
+  answerKeyVersionId String
+  answerSheetId      String
+  examCycleCode      String
+  candidateId        String
+  rollNumber         String
+  shiftCode          String
+  correctCount       Int
+  wrongCount         Int
+  blankCount         Int
+  droppedCount       Int
+  rawScore           Decimal                 @db.Decimal(7, 2)
+  scoringStatus      String                  @default("SCORED")
+  currentRevisionNo  Int                     @default(1)
+  scoredAt           DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  scoringJob         ScoringJob              @relation(fields: [scoringJobId], references: [id], onDelete: Restrict)
+  answerKeyVersion   AnswerKeyVersion        @relation(fields: [answerKeyVersionId], references: [id], onDelete: Restrict)
+  answerSheet        AnswerSheet             @relation(fields: [answerSheetId], references: [id], onDelete: Restrict)
+  revisions          ScoreRevision[]
+  questionResponses  SheetQuestionResponse[]
+
+  // CRITICAL: guarantees a sheet is NEVER scored twice for the same answer key version
+  @@unique([answerSheetId, answerKeyVersionId])
+  @@index([examCycleCode, shiftCode])
+  @@index([examCycleCode, rollNumber])
+}
+
+model SheetQuestionResponse {
+  id               String                   @id @default(uuid())
+  sheetScoreId     String
+  questionId       String
+  candidateAnswer  String?
+  evaluationStatus QuestionEvaluationStatus
+  awardedMarks     Decimal                  @db.Decimal(5, 2)
+
+  sheetScore       SheetScore               @relation(fields: [sheetScoreId], references: [id], onDelete: Cascade)
+  question         ExamQuestion             @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([sheetScoreId, questionId])
+}
+
+model ScoreRevision {
+  id            String     @id @default(uuid())
+  sheetScoreId  String
+  revisionNo    Int
+  previousRaw   Decimal    @db.Decimal(7, 2)
+  revisedRaw    Decimal    @db.Decimal(7, 2)
+  reason        String
+  createdAt     DateTime   @default(now())
+
+  sheetScore    SheetScore @relation(fields: [sheetScoreId], references: [id], onDelete: Cascade)
+
+  @@unique([sheetScoreId, revisionNo])
+}
+
+model NormalisationVersion {
+  id              String            @id @default(uuid())
+  examCycleCode   String
+  versionNo       Int
+  formulaName     String            @default("z-score-linear-v1")
+  overallMean     Decimal           @db.Decimal(10, 6)
+  overallStdDev   Decimal           @db.Decimal(10, 6)
+  totalCandidates Int
+  createdAt       DateTime          @default(now())
+
+  shiftStats      ShiftStatistics[]
+  results         CandidateResult[]
+  meritLists      MeritList[]
+
+  @@unique([examCycleCode, versionNo])
+}
+
+model ShiftStatistics {
+  id                     String               @id @default(uuid())
+  normalisationVersionId String
+  shiftCode              String
+  candidateCount         Int
+  shiftMean              Decimal              @db.Decimal(10, 6)
+  shiftStdDev            Decimal              @db.Decimal(10, 6)
+  minRawScore            Decimal              @db.Decimal(7, 2)
+  maxRawScore            Decimal              @db.Decimal(7, 2)
+
+  normalisationVersion   NormalisationVersion @relation(fields: [normalisationVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([normalisationVersionId, shiftCode])
+}
+
+model CandidateResult {
+  id                     String               @id @default(uuid())
+  normalisationVersionId String
+  examCycleCode          String
+  candidateId            String
+  rollNumber             String
+  shiftCode              String
+  rawScore               Decimal              @db.Decimal(7, 2)
+  normalisedScore        Decimal              @db.Decimal(7, 2)
+  wrongCount             Int
+  candidateDob           DateTime             @db.Date
+  rank                   Int
+  tieBreakApplied        Boolean              @default(false)
+  createdAt              DateTime             @default(now())
+
+  normalisationVersion   NormalisationVersion @relation(fields: [normalisationVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([normalisationVersionId, rollNumber])
+  @@index([normalisationVersionId, rank])
+}
+
+model MeritList {
+  id                     String               @id @default(uuid())
+  normalisationVersionId String
+  examCycleCode          String
+  category               String               @default("OVERALL")
+  storageBucket          String?
+  storageObjectKey       String?
+  candidateCount         Int
+  generatedAt            DateTime             @default(now())
+
+  normalisationVersion   NormalisationVersion @relation(fields: [normalisationVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([normalisationVersionId, category])
+}
+
+model ResultPublication {
+  id               String            @id @default(uuid())
+  examCycleCode    String
+  publicationNo    Int
+  status           PublicationStatus @default(DRAFT)
+  storageBucket    String?
+  storageObjectKey String?
+  checksumSha256   String?
+  publishedBy      String?
+  publishedAt      DateTime?
+  createdAt        DateTime          @default(now())
+
+  revisions        ResultRevision[]
+
+  @@unique([examCycleCode, publicationNo])
+}
+
+model ResultRevision {
+  id                  String            @id @default(uuid())
+  resultPublicationId String
+  revisionNo          Int
+  reason              String
+  previousStatus      PublicationStatus
+  newStatus           PublicationStatus
+  createdBy           String?
+  createdAt           DateTime          @default(now())
+
+  publication         ResultPublication @relation(fields: [resultPublicationId], references: [id], onDelete: Cascade)
+
+  @@unique([resultPublicationId, revisionNo])
+}
+
+model OutboxEvent {
+  id            String       @id @default(uuid())
+  eventId       String       @unique
+  eventType     String
+  eventVersion  Int          @default(1)
+  aggregateId   String
+  correlationId String
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  nextAttemptAt DateTime     @default(now())
+  lastError     String?
+  occurredAt    DateTime     @default(now())
+  publishedAt   DateTime?
+
+  @@index([status, nextAttemptAt])
+}
+
+model InboxEvent {
+  id           String   @id @default(uuid())
+  eventId      String
+  eventType    String
+  consumerName String
+  processedAt  DateTime @default(now())
+
+  @@unique([eventId, consumerName])
+  @@index([processedAt])
+}

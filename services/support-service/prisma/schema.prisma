@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TicketStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  WAITING_FOR_CANDIDATE
+  ESCALATED
+  RESOLVED
+  CLOSED
+  REOPENED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model SupportTicket {
+  id                 String                @id @default(uuid())
+  ticketNumber       String                @unique
+  candidateId        String
+  categoryId         String
+  subject            String
+  description        String
+  priority           TicketPriority        @default(MEDIUM)
+  status             TicketStatus          @default(OPEN)
+  assignedTo         String?
+  relatedEntityType  String?
+  relatedEntityId    String?
+  resolutionNote     String?
+  firstResponseAt    DateTime?
+  firstResponseDueAt DateTime?
+  resolutionDueAt    DateTime?
+  category           SupportCategory       @relation(fields: [categoryId], references: [id])
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  resolvedAt         DateTime?
+  closedAt           DateTime?
+  messages           TicketMessage[]
+  attachments        TicketAttachment[]
+  assignments        TicketAssignment[]
+  statusHistory      TicketStatusHistory[]
+  escalations        TicketEscalation[]
+  feedback           SupportFeedback?
+
+  @@index([candidateId, createdAt])
+  @@index([status, priority, createdAt])
+  @@index([assignedTo, status])
+  @@index([categoryId, status])
+}
+
+model TicketMessage {
+  id         String        @id @default(uuid())
+  ticketId   String
+  senderId   String
+  senderRole String
+  message    String
+  visibility String        @default("PUBLIC")
+  createdAt  DateTime      @default(now())
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+}
+
+model TicketAttachment {
+  id         String        @id @default(uuid())
+  ticketId   String
+  uploadedBy String
+  fileName   String
+  storageKey String        @unique
+  fileType   String
+  fileSize   Int
+  checksum   String
+  createdAt  DateTime      @default(now())
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+}
+
+model TicketAssignment {
+  id         String        @id @default(uuid())
+  ticketId   String
+  assignedTo String
+  assignedBy String
+  reason     String?
+  assignedAt DateTime      @default(now())
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, assignedAt])
+}
+
+model TicketStatusHistory {
+  id             String        @id @default(uuid())
+  ticketId       String
+  previousStatus TicketStatus?
+  newStatus      TicketStatus
+  changedBy      String
+  reason         String?
+  changedAt      DateTime      @default(now())
+  ticket         SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, changedAt])
+}
+
+model TicketEscalation {
+  id              String        @id @default(uuid())
+  ticketId        String
+  escalationLevel Int
+  escalatedTo     String
+  reason          String
+  status          String        @default("OPEN")
+  escalatedAt     DateTime      @default(now())
+  resolvedAt      DateTime?
+  ticket          SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, escalatedAt])
+}
+
+model SupportCategory {
+  id              String          @id @default(uuid())
+  name            String          @unique
+  description     String
+  defaultPriority TicketPriority  @default(MEDIUM)
+  isActive        Boolean         @default(true)
+  slas            SupportSLA[]
+  tickets         SupportTicket[]
+}
+
+model SupportSLA {
+  id                   String          @id @default(uuid())
+  categoryId           String
+  priority             TicketPriority
+  firstResponseMinutes Int
+  resolutionMinutes    Int
+  isActive             Boolean         @default(true)
+  category             SupportCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, priority])
+}
+
+model SupportFeedback {
+  id          String        @id @default(uuid())
+  ticketId    String        @unique
+  candidateId String
+  rating      Int
+  comments    String?
+  createdAt   DateTime      @default(now())
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  actorId       String
+  actorRole     String
+  action        String
+  entityType    String
+  entityId      String
+  previousValue Json?
+  newValue      Json?
+  reason        String?
+  correlationId String?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}

@@ -1,0 +1,3 @@
+# API documentation
+
+Existing services expose health and service-specific routes; OpenAPI specs are available in selected services under `src/docs/openapi.ts`. Phase 7 adds `/api/support/categories`, `/api/support/tickets`, `/api/support/tickets/me`, `/api/support/tickets/:id`, message, status, reopen, assign, escalate, metrics and audit routes. These require gateway identity headers with `ALLOW_GATEWAY_AUTH_HEADERS=true`; that mechanism is trusted-proxy scaffolding, not JWT verification. Notification endpoints are not production wired. This catalogue is not a claim of complete OpenAPI coverage.

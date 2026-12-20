@@ -1,0 +1,283 @@
+// =============================================================================
+// PARIKSHAHUB — Service 1: Application & Payment Database Schema
+// Strictly owns the `parikshahub_application` PostgreSQL database.
+// Scale target: ~900,000 applicants, ₹500 fee, full fee waivers.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNDISCLOSED
+}
+
+enum CandidateCategory {
+  GENERAL
+  OBC_NCL
+  SC
+  ST
+  EWS
+}
+
+enum DocumentType {
+  PHOTO
+  SIGNATURE
+  ID_PROOF
+  CATEGORY_CERT
+  DISABILITY_CERT
+  FEE_WAIVER_CERT
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  PAYMENT_PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  INITIATED
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  CANCELLED
+}
+
+enum WaiverStatus {
+  PENDING_VERIFICATION
+  APPROVED
+  REJECTED
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+model Candidate {
+  id             String              @id @default(uuid())
+  registrationNo String              @unique
+  email          String              @unique
+  phone          String              @unique
+  isActive       Boolean             @default(true)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  profile        CandidateProfile?
+  documents      CandidateDocument[]
+  applications   Application[]
+
+  @@index([createdAt])
+}
+
+model CandidateProfile {
+  id               String            @id @default(uuid())
+  candidateId      String            @unique
+  fullName         String
+  fatherOrGuardian String?
+  dateOfBirth      DateTime          @db.Date
+  gender           Gender            @default(UNDISCLOSED)
+  category         CandidateCategory @default(GENERAL)
+  nationality      String            @default("Indian")
+  addressLine1     String
+  addressLine2     String?
+  city             String
+  state            String
+  postalCode       String
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  candidate        Candidate         @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([category])
+  @@index([dateOfBirth])
+}
+
+model CandidateDocument {
+  id            String       @id @default(uuid())
+  candidateId   String
+  documentType  DocumentType
+  storageBucket String
+  objectKey     String       @unique
+  mimeType      String
+  sizeBytes     Int
+  checksumSha256 String
+  isVerified    Boolean      @default(false)
+  uploadedAt    DateTime     @default(now())
+
+  candidate     Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId, documentType])
+}
+
+model Application {
+  id              String                   @id @default(uuid())
+  applicationNo   String                   @unique
+  examCycleCode   String
+  candidateId     String
+  status          ApplicationStatus        @default(SUBMITTED)
+  feeAmountPaise  Int                      @default(50000)
+  feeWaived       Boolean                  @default(false)
+  submittedAt     DateTime                 @default(now())
+  approvedAt      DateTime?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  candidate       Candidate                @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  preferences     ApplicationPreference[]
+  accessibility   AccessibilityRequirement?
+  feeWaiver       FeeWaiver?
+  payments        Payment[]
+
+  // CRITICAL: prevents duplicate applications by the same candidate in an exam cycle
+  @@unique([candidateId, examCycleCode])
+  @@index([examCycleCode, status])
+  @@index([submittedAt])
+}
+
+model ApplicationPreference {
+  id              String      @id @default(uuid())
+  applicationId   String
+  preferenceOrder Int
+  districtCode    String
+  districtName    String
+  createdAt       DateTime    @default(now())
+
+  application     Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, preferenceOrder])
+  @@unique([applicationId, districtCode])
+  @@index([districtCode, preferenceOrder])
+}
+
+model AccessibilityRequirement {
+  id                  String      @id @default(uuid())
+  applicationId       String      @unique
+  isPwbd              Boolean     @default(false)
+  requiresGroundFloor Boolean     @default(false)
+  requiresScribe      Boolean     @default(false)
+  requiresExtraTime   Boolean     @default(false)
+  accommodationNotes  String?
+  certificateDocId    String?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  application         Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model FeeWaiver {
+  id                String       @id @default(uuid())
+  applicationId     String       @unique
+  reason            String
+  waiverCode        String
+  waivedAmountPaise Int          @default(50000)
+  status            WaiverStatus @default(APPROVED)
+  approvedBy        String?
+  approvedAt        DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  application       Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id                 String               @id @default(uuid())
+  applicationId      String
+  idempotencyKey     String               @unique
+  amountInMinorUnits Int                  @default(50000)
+  currency           String               @default("INR")
+  status             PaymentStatus        @default(INITIATED)
+  gatewayProvider    String               @default("MOCK_GATEWAY")
+  gatewayOrderId     String?              @unique
+  gatewayPaymentId   String?              @unique
+  failureReason      String?
+  confirmedAt        DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  application        Application          @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  transactions       PaymentTransaction[]
+  webhookEvents      PaymentWebhookEvent[]
+
+  // Plus PostgreSQL partial unique index in migration:
+  // CREATE UNIQUE INDEX payment_one_success_per_application ON "Payment" ("applicationId") WHERE status = 'SUCCEEDED';
+  @@index([applicationId, status])
+  @@index([createdAt])
+}
+
+model PaymentTransaction {
+  id                 String        @id @default(uuid())
+  paymentId          String
+  eventType          String
+  previousStatus     PaymentStatus?
+  newStatus          PaymentStatus
+  amountInMinorUnits Int
+  gatewayReference   String?       @unique
+  rawMetadata        Json?
+  createdAt          DateTime      @default(now())
+
+  payment            Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
+}
+
+model PaymentWebhookEvent {
+  id               String   @id @default(uuid())
+  paymentId        String?
+  gatewayProvider  String
+  gatewayEventId   String   @unique
+  signatureValid   Boolean
+  eventType        String
+  payloadHash      String
+  payload          Json
+  processingStatus String   @default("PROCESSED")
+  receivedAt       DateTime @default(now())
+  processedAt      DateTime?
+
+  payment          Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([receivedAt])
+}
+
+model OutboxEvent {
+  id            String       @id @default(uuid())
+  eventId       String       @unique
+  eventType     String
+  eventVersion  Int          @default(1)
+  aggregateId   String
+  correlationId String
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  nextAttemptAt DateTime     @default(now())
+  lastError     String?
+  occurredAt    DateTime     @default(now())
+  publishedAt   DateTime?
+
+  @@index([status, nextAttemptAt])
+}
+
+model InboxEvent {
+  id           String   @id @default(uuid())
+  eventId      String
+  eventType    String
+  consumerName String
+  processedAt  DateTime @default(now())
+
+  @@unique([eventId, consumerName])
+  @@index([processedAt])
+}

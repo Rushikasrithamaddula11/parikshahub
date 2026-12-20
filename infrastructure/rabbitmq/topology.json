@@ -1,0 +1,86 @@
+{
+  "exchanges": [
+    {
+      "name": "parikshahub.events",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false
+    },
+    {
+      "name": "parikshahub.dlx",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false
+    }
+  ],
+  "queues": [
+    {
+      "name": "exam-ops.allocation.jobs",
+      "durable": true,
+      "arguments": {
+        "x-dead-letter-exchange": "parikshahub.dlx",
+        "x-dead-letter-routing-key": "dead-letter"
+      }
+    },
+    {
+      "name": "exam-ops.admit-card.jobs",
+      "durable": true,
+      "arguments": {
+        "x-dead-letter-exchange": "parikshahub.dlx",
+        "x-dead-letter-routing-key": "dead-letter"
+      }
+    },
+    {
+      "name": "evaluation.scanning.jobs",
+      "durable": true,
+      "arguments": {
+        "x-dead-letter-exchange": "parikshahub.dlx",
+        "x-dead-letter-routing-key": "dead-letter"
+      }
+    },
+    {
+      "name": "evaluation.scoring.jobs",
+      "durable": true,
+      "arguments": {
+        "x-dead-letter-exchange": "parikshahub.dlx",
+        "x-dead-letter-routing-key": "dead-letter"
+      }
+    },
+    {
+      "name": "parikshahub.dead-letter",
+      "durable": true
+    }
+  ],
+  "bindings": [
+    {
+      "source": "parikshahub.events",
+      "destination": "exam-ops.allocation.jobs",
+      "destination_type": "queue",
+      "routing_key": "payment.completed"
+    },
+    {
+      "source": "parikshahub.events",
+      "destination": "exam-ops.admit-card.jobs",
+      "destination_type": "queue",
+      "routing_key": "exam_ops.allocation.completed"
+    },
+    {
+      "source": "parikshahub.events",
+      "destination": "evaluation.scanning.jobs",
+      "destination_type": "queue",
+      "routing_key": "exam_ops.answer_sheet.uploaded"
+    },
+    {
+      "source": "parikshahub.events",
+      "destination": "evaluation.scoring.jobs",
+      "destination_type": "queue",
+      "routing_key": "evaluation.answer_sheet.scanned"
+    },
+    {
+      "source": "parikshahub.dlx",
+      "destination": "parikshahub.dead-letter",
+      "destination_type": "queue",
+      "routing_key": "dead-letter"
+    }
+  ]
+}

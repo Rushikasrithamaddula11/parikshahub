@@ -1,0 +1,182 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DeliveryStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  UNKNOWN
+  EXHAUSTED
+}
+enum DepartmentStatus {
+  ACTIVE
+  PAUSED
+  OFFLINE
+}
+
+model Notification {
+  id String @id @default(uuid())
+  candidateId String
+  notificationType String
+  referenceId String
+  resultRevisionId String?
+  templateId String?
+  status String @default("QUEUED")
+  priority Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deliveries NotificationDelivery[]
+  @@index([candidateId, createdAt])
+  @@unique([candidateId, notificationType, resultRevisionId, referenceId])
+}
+
+model NotificationDelivery {
+  id String @id @default(uuid())
+  notificationId String
+  channel String
+  provider String
+  providerMessageId String?
+  recipient String
+  status DeliveryStatus @default(QUEUED)
+  attemptCount Int @default(0)
+  lastAttemptAt DateTime?
+  deliveredAt DateTime?
+  failureReason String?
+  nextRetryAt DateTime?
+  idempotencyKey String @unique
+  createdAt DateTime @default(now())
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  attempts NotificationAttempt[]
+  @@unique([notificationId, channel])
+  @@index([status, nextRetryAt])
+  @@index([provider, providerMessageId])
+}
+
+model NotificationTemplate {
+  id String @id @default(uuid())
+  templateCode String
+  channel String
+  language String
+  subject String?
+  content String
+  version Int
+  isActive Boolean @default(true)
+  @@unique([templateCode, channel, language, version])
+}
+
+model NotificationAttempt {
+  id String @id @default(uuid())
+  deliveryId String
+  attemptNumber Int
+  providerResponse Json?
+  status DeliveryStatus
+  attemptedAt DateTime @default(now())
+  delivery NotificationDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  @@unique([deliveryId, attemptNumber])
+}
+
+model ProviderCallback {
+  id String @id @default(uuid())
+  provider String
+  externalEventId String
+  providerMessageId String
+  eventType String
+  payload Json
+  receivedAt DateTime @default(now())
+  processedAt DateTime?
+  @@unique([provider, externalEventId])
+  @@index([providerMessageId])
+}
+
+model Department {
+  id String @id @default(uuid())
+  departmentCode String @unique
+  name String
+  endpointUrl String
+  publicKey String
+  status DepartmentStatus @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deliveries DepartmentDelivery[]
+  selections SelectionNotification[]
+}
+
+model DepartmentDelivery {
+  id String @id @default(uuid())
+  departmentId String
+  selectionNotificationId String
+  status DeliveryStatus @default(QUEUED)
+  attemptCount Int @default(0)
+  nextRetryAt DateTime?
+  deliveredAt DateTime?
+  lastError String?
+  idempotencyKey String @unique
+  acknowledgementAt DateTime?
+  department Department @relation(fields: [departmentId], references: [id])
+  selection SelectionNotification @relation(fields: [selectionNotificationId], references: [id])
+  attempts DepartmentDeliveryAttempt[]
+  @@unique([departmentId, selectionNotificationId])
+  @@index([status, nextRetryAt])
+}
+
+model SelectionNotification {
+  id String @id @default(uuid())
+  candidateId String
+  departmentId String
+  resultRevisionId String
+  selectionReference String @unique
+  documentStorageKey String
+  documentChecksum String
+  signature String
+  signingKeyId String
+  status String @default("SIGNED")
+  createdAt DateTime @default(now())
+  signedAt DateTime @default(now())
+  department Department @relation(fields: [departmentId], references: [id])
+  deliveries DepartmentDelivery[]
+  @@index([candidateId])
+}
+
+model DepartmentDeliveryAttempt {
+  id String @id @default(uuid())
+  departmentDeliveryId String
+  attemptNumber Int
+  responseStatus Int?
+  responseBody String?
+  attemptedAt DateTime @default(now())
+  delivery DepartmentDelivery @relation(fields: [departmentDeliveryId], references: [id], onDelete: Cascade)
+  @@unique([departmentDeliveryId, attemptNumber])
+}
+
+model OutboxEvent {
+  id String @id @default(uuid())
+  eventId String @unique
+  eventType String
+  eventVersion Int @default(1)
+  aggregateId String
+  correlationId String
+  payload Json
+  status String @default("PENDING")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  occurredAt DateTime @default(now())
+  publishedAt DateTime?
+  @@index([status, nextAttemptAt])
+}
+
+model InboxEvent {
+  id String @id @default(uuid())
+  eventId String
+  eventType String
+  consumerName String
+  processedAt DateTime @default(now())
+  @@unique([eventId, consumerName])
+}

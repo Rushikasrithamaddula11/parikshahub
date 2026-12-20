@@ -1,0 +1,420 @@
+// =============================================================================
+// PARIKSHAHUB — Service 2: Exam Operations Database Schema (Phase 2 + Phase 3)
+// Strictly owns the `parikshahub_exam_ops` PostgreSQL database.
+// Scale target: 30 districts, 450 centres, 3 shifts across 2 days, 900,000 seats.
+// Cross-service IDs (candidateId, applicationId) are opaque external strings.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AllocationRunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  ROLLED_BACK
+}
+
+enum SeatAllocationStatus {
+  PENDING
+  ALLOCATED
+  WAITLISTED
+  UNALLOCATED
+  CANCELLED
+  REALLOCATED
+}
+
+enum AdmitCardStatus {
+  PENDING
+  GENERATING
+  GENERATED
+  FAILED
+  REPLACED
+  INVALID
+  REVOKED
+}
+
+enum AdmitCardJobPriority {
+  NORMAL
+  HIGH_PRIORITY_REISSUE
+}
+
+enum BatchJobStatus {
+  QUEUED
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
+}
+
+enum ScanBatchStatus {
+  UPLOADING
+  RECEIVED
+  PROCESSING
+  COMPLETED
+  DUPLICATE_REJECTED
+  FAILED
+}
+
+enum AnswerSheetStatus {
+  UPLOADED
+  RECEIVED
+  QUALITY_FLAGGED
+  VERIFIED
+  DISPATCHED_FOR_SCORING
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+}
+
+model District {
+  id        String              @id @default(uuid())
+  code      String              @unique
+  name      String
+  state     String
+  zone      String?
+  isActive  Boolean             @default(true)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  centres   ExaminationCentre[]
+
+  @@index([state, isActive])
+}
+
+model ExaminationCentre {
+  id                String           @id @default(uuid())
+  centreCode        String           @unique
+  name              String
+  districtId        String
+  address           String
+  postalCode        String
+  hasGroundFloor    Boolean          @default(true)
+  hasScribeRooms    Boolean          @default(true)
+  isAccessibleReady Boolean          @default(true)
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  district          District         @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  capacities        CentreCapacity[]
+  allocations       SeatAllocation[]
+  scanBatches       ScanBatch[]
+
+  @@index([districtId, isActive])
+}
+
+model ExamShift {
+  id            String           @id @default(uuid())
+  examCycleCode String
+  shiftCode     String           @unique
+  examDate      DateTime         @db.Date
+  shiftNumber   Int
+  label         String
+  startTime     String
+  endTime       String
+  reportingTime String           @default("08:00")
+  isActive      Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  capacities    CentreCapacity[]
+  allocations   SeatAllocation[]
+
+  @@unique([examCycleCode, examDate, shiftNumber])
+  @@index([examCycleCode, isActive])
+}
+
+model CentreCapacity {
+  id                       String            @id @default(uuid())
+  centreId                 String
+  shiftId                  String
+  totalSeats               Int
+  allocatedSeats           Int               @default(0)
+  accessibleSeats          Int               @default(0)
+  allocatedAccessibleSeats Int               @default(0)
+  scribeSeats              Int               @default(0)
+  allocatedScribeSeats     Int               @default(0)
+  updatedAt                DateTime          @updatedAt
+
+  centre                   ExaminationCentre @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  shift                    ExamShift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  // Plus PostgreSQL CHECK constraint in migration guaranteeing allocated <= total
+  @@unique([centreId, shiftId])
+  @@index([shiftId])
+}
+
+// Service-owned projection populated via ApplicationApproved domain events
+model CandidateAccessibilityRequirement {
+  id                  String   @id @default(uuid())
+  examCycleCode       String
+  candidateId         String
+  applicationId       String   @unique
+  applicationNo       String
+  candidateName       String
+  registrationNo      String
+  submittedAt         DateTime
+  isEligible          Boolean  @default(true)
+  districtPreferences String[] // Ordered 3-district preference codes
+  requiresGroundFloor Boolean  @default(false)
+  requiresScribe      Boolean  @default(false)
+  photoVersion        Int      @default(1)
+  photoObjectKey      String?
+  updatedAt           DateTime @updatedAt
+
+  @@unique([examCycleCode, candidateId])
+  @@index([examCycleCode, isEligible, submittedAt])
+}
+
+model AllocationRun {
+  id                 String              @id @default(uuid())
+  examCycleCode      String
+  runNumber          Int
+  algorithmVersion   String              @default("v2-deterministic-accessible")
+  deterministicSeed  String
+  inputSnapshotHash  String              @default("")
+  status             AllocationRunStatus @default(QUEUED)
+  totalRequested     Int                 @default(0)
+  totalAllocated     Int                 @default(0)
+  totalWaitlisted    Int                 @default(0)
+  totalUnallocated   Int                 @default(0)
+  startedAt          DateTime?
+  completedAt        DateTime?
+  errorMessage       String?
+  createdAt          DateTime            @default(now())
+
+  allocations        SeatAllocation[]
+
+  @@unique([examCycleCode, runNumber])
+  @@index([examCycleCode, status])
+}
+
+model SeatAllocation {
+  id                  String               @id @default(uuid())
+  examCycleCode       String
+  runId               String
+  applicationId       String
+  candidateId         String
+  centreId            String?
+  shiftId             String?
+  roomCode            String?
+  seatNumber          String?
+  assignedGroundFloor Boolean              @default(false)
+  assignedScribeRoom  Boolean              @default(false)
+  preferenceRankUsed  Int?
+  status              SeatAllocationStatus @default(PENDING)
+  failureReason       String?
+  reallocationReason  String?
+  allocatedAt         DateTime             @default(now())
+  releasedAt          DateTime?
+  updatedAt           DateTime             @updatedAt
+
+  run                 AllocationRun        @relation(fields: [runId], references: [id], onDelete: Restrict)
+  centre              ExaminationCentre?   @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  shift               ExamShift?           @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  admitCards          AdmitCard[]
+
+  // Plus PostgreSQL partial unique index in migration:
+  // CREATE UNIQUE INDEX seat_alloc_one_active_per_candidate ON "SeatAllocation" ("examCycleCode", "candidateId") WHERE status = 'ALLOCATED';
+  @@unique([centreId, shiftId, seatNumber])
+  @@index([examCycleCode, applicationId])
+  @@index([examCycleCode, candidateId])
+  @@index([centreId, shiftId, status])
+  @@index([status])
+}
+
+model AdmitCard {
+  id              String              @id @default(uuid())
+  allocationId    String
+  candidateId     String
+  admitCardNumber String              @unique
+  rollNumber      String              @unique
+  currentVersion  Int                 @default(1)
+  qrToken         String              @unique
+  qrVerifiedAt    DateTime?
+  status          AdmitCardStatus     @default(PENDING)
+  photoVersion    Int                 @default(1)
+  generationError String?
+  retryCount      Int                 @default(0)
+  generatedAt     DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  allocation      SeatAllocation      @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  revisions       AdmitCardRevision[]
+
+  // Plus PostgreSQL partial unique index:
+  // CREATE UNIQUE INDEX admit_card_one_active_per_allocation ON "AdmitCard" ("allocationId") WHERE status = 'GENERATED';
+  @@unique([allocationId, currentVersion])
+  @@index([candidateId, status])
+  @@index([status])
+}
+
+model AdmitCardRevision {
+  id               String          @id @default(uuid())
+  admitCardId      String
+  version          Int
+  storageBucket    String
+  storageObjectKey String          @unique
+  checksumSha256   String
+  photoVersion     Int             @default(1)
+  qrToken          String          @unique
+  status           AdmitCardStatus @default(GENERATED)
+  changeReason     String?
+  issuedAt         DateTime        @default(now())
+
+  admitCard        AdmitCard       @relation(fields: [admitCardId], references: [id], onDelete: Cascade)
+
+  @@unique([admitCardId, version])
+}
+
+model AdmitCardBatchJob {
+  id                        String         @id @default(uuid())
+  examCycleCode             String
+  allocationRunId           String
+  batchSize                 Int            @default(500)
+  lastCheckpointCandidateId String?
+  totalQueued               Int            @default(0)
+  totalGenerated            Int            @default(0)
+  totalFailed               Int            @default(0)
+  status                    BatchJobStatus @default(QUEUED)
+  startedAt                 DateTime?
+  completedAt               DateTime?
+  errorMessage              String?
+  createdAt                 DateTime       @default(now())
+  updatedAt                 DateTime       @updatedAt
+
+  items                     AdmitCardJobItem[]
+
+  @@index([examCycleCode, status])
+}
+
+model AdmitCardJobItem {
+  id           String               @id @default(uuid())
+  batchJobId   String?
+  allocationId String
+  candidateId  String
+  cardVersion  Int                  @default(1)
+  priority     AdmitCardJobPriority @default(NORMAL)
+  status       AdmitCardStatus      @default(PENDING)
+  attempts     Int                  @default(0)
+  lastError    String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  batchJob     AdmitCardBatchJob?   @relation(fields: [batchJobId], references: [id], onDelete: SetNull)
+
+  @@unique([allocationId, cardVersion])
+  @@index([status, priority, createdAt])
+  @@index([candidateId])
+}
+
+model ScanBatch {
+  id               String            @id @default(uuid())
+  examCycleCode    String
+  centreId         String
+  shiftCode        String
+  batchFingerprint String            @unique
+  expectedSheets   Int
+  uploadedChunks   Int               @default(0)
+  totalChunks      Int
+  status           ScanBatchStatus   @default(UPLOADING)
+  createdAt        DateTime          @default(now())
+  completedAt      DateTime?
+
+  centre           ExaminationCentre @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  chunks           ScanUploadChunk[]
+  answerSheets     AnswerSheet[]
+
+  @@index([examCycleCode, centreId, status])
+}
+
+model ScanUploadChunk {
+  id             String    @id @default(uuid())
+  batchId        String
+  chunkIndex     Int
+  sizeBytes      Int
+  checksumSha256 String
+  objectKey      String    @unique
+  uploadedAt     DateTime  @default(now())
+
+  batch          ScanBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, chunkIndex])
+}
+
+model AnswerSheet {
+  id               String            @id @default(uuid())
+  batchId          String
+  examCycleCode    String
+  rollNumber       String
+  bookletSeries    String
+  storageBucket    String
+  storageObjectKey String            @unique
+  checksumSha256   String            @unique
+  status           AnswerSheetStatus @default(UPLOADED)
+  uploadedAt       DateTime          @default(now())
+  receivedAt       DateTime?
+  updatedAt        DateTime          @updatedAt
+
+  batch            ScanBatch         @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  reviews          ScanReview[]
+
+  @@index([examCycleCode, rollNumber])
+  @@index([status])
+}
+
+model ScanReview {
+  id            String      @id @default(uuid())
+  answerSheetId String
+  reviewerId    String
+  issueCode     String
+  decision      String
+  notes         String?
+  reviewedAt    DateTime    @default(now())
+
+  answerSheet   AnswerSheet @relation(fields: [answerSheetId], references: [id], onDelete: Cascade)
+
+  @@index([answerSheetId])
+}
+
+model OutboxEvent {
+  id            String       @id @default(uuid())
+  eventId       String       @unique
+  eventType     String
+  eventVersion  Int          @default(1)
+  aggregateId   String
+  correlationId String
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  nextAttemptAt DateTime     @default(now())
+  lastError     String?
+  occurredAt    DateTime     @default(now())
+  publishedAt   DateTime?
+
+  @@index([status, nextAttemptAt])
+}
+
+model InboxEvent {
+  id           String   @id @default(uuid())
+  eventId      String
+  eventType    String
+  consumerName String
+  processedAt  DateTime @default(now())
+
+  @@unique([eventId, consumerName])
+  @@index([processedAt])
+}

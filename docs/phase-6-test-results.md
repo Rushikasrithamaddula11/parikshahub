@@ -1,0 +1,3 @@
+# Phase 6 test results
+
+Status: implementation foundation only. The database migration artifact and generated Prisma client exist, but the schema and API/worker persistence are not fully wired. `npm run scenario:phase6` passes signature verification and tamper detection, callback status ordering, and retry jitter. Prisma schema validation passes with a local placeholder URL. The first regression run had 33 passing tests and one stale test count; that count was updated from 25 to 43 for the new shared event catalog. Throughput, live providers, RabbitMQ outage recovery, department recovery and real database migration were not run.

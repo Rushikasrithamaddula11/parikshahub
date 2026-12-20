@@ -1,0 +1,51 @@
+{
+  "name": "parikshahub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PARIKSHAHUB — Government Examination Management Platform (Algohire Technologies Full-Stack Take-Home Assessment)",
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "workers/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=18.18.0",
+    "npm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev:web": "npm --workspace=@parikshahub/web run dev",
+    "dev:application": "npm --workspace=@parikshahub/application-service run dev",
+    "dev:exam-ops": "npm --workspace=@parikshahub/exam-operations-service run dev",
+    "dev:evaluation": "npm --workspace=@parikshahub/evaluation-service run dev",
+    "dev:notifications": "npm --workspace=@parikshahub/notification-service run dev",
+    "dev:support": "npm --workspace=@parikshahub/support-service run dev",
+    "dev:allocation-worker": "npm --workspace=@parikshahub/allocation-worker run dev",
+    "dev:scanning-worker": "npm --workspace=@parikshahub/scanning-scoring-worker run dev",
+    "scenario:phase3": "npm --workspace=@parikshahub/allocation-worker run scenario:phase3",
+    "scenario:phase4": "npm --workspace=@parikshahub/scanning-scoring-worker run scenario:phase4",
+    "scenario:phase6": "npm --workspace=@parikshahub/notification-service run scenario:phase6",
+    "scenario:phase7": "npm --workspace=@parikshahub/support-service run scenario:phase7",
+    "build:shared": "npm --workspace=@parikshahub/shared run build",
+    "build:web": "npm --workspace=@parikshahub/web run build",
+    "build:services": "npm --workspace=@parikshahub/application-service run build && npm --workspace=@parikshahub/exam-operations-service run build && npm --workspace=@parikshahub/evaluation-service run build && npm --workspace=@parikshahub/notification-service run build && npm --workspace=@parikshahub/support-service run build",
+    "build:workers": "npm --workspace=@parikshahub/allocation-worker run build && npm --workspace=@parikshahub/scanning-scoring-worker run build",
+    "build": "npm run build:shared && npm run build:services && npm run build:workers && npm run build:web",
+    "typecheck": "npm run build:shared && npm --workspaces --if-present run typecheck",
+    "test": "npm run build:shared && vitest run",
+    "test:watch": "vitest",
+    "prisma:generate": "npm --workspace=@parikshahub/application-service run prisma:generate && npm --workspace=@parikshahub/exam-operations-service run prisma:generate && npm --workspace=@parikshahub/evaluation-service run prisma:generate && npm --workspace=@parikshahub/notification-service run prisma:generate && npm --workspace=@parikshahub/support-service run prisma:generate",
+    "scenarios": "npm run scenario:phase6 && npm run scenario:phase7",
+    "infra:up": "docker compose -f infrastructure/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infrastructure/docker-compose.yml down",
+    "infra:logs": "docker compose -f infrastructure/docker-compose.yml logs -f"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.6",
+    "supertest": "^7.0.0",
+    "@types/supertest": "^6.0.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}
