@@ -3,17 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Info, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import { Button, Input, Select } from '@/components/ui';
+import { ALL_ROLES, ROLE_DEFINITIONS, useRole, type PortalRole } from '@/lib/roleContext';
 
-const ROLE_OPTIONS = [
-  { label: 'Controller of Examinations', value: 'controller' },
-  { label: 'Centre Superintendent', value: 'centre_superintendent' },
-  { label: 'Evaluation Officer', value: 'evaluation_officer' },
-  { label: 'Candidate Portal (Preview)', value: 'candidate' },
-];
+const ROLE_OPTIONS = ALL_ROLES.map((r) => ({ label: r.label, value: r.id }));
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const [role, setRole] = useState('controller');
+  const { role: activeRole, setRole: setActiveRole } = useRole();
+  const [role, setRole] = useState<PortalRole>(activeRole);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -36,10 +33,11 @@ export function LoginPage() {
     if (Object.keys(nextErrors).length > 0) return;
 
     setSubmitting(true);
+    setActiveRole(role);
     window.setTimeout(() => {
       setSubmitting(false);
-      navigate('/dashboard');
-    }, 350);
+      navigate(ROLE_DEFINITIONS[role].homePath);
+    }, 250);
   };
 
   return (
@@ -120,7 +118,7 @@ export function LoginPage() {
               <Select
                 label="Portal Role"
                 value={role}
-                onChange={(e) => setRole(e.target.value)}
+                onChange={(e) => setRole(e.target.value as PortalRole)}
                 options={ROLE_OPTIONS}
               />
 

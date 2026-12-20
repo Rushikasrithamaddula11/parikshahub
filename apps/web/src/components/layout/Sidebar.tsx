@@ -115,11 +115,11 @@ export function Sidebar({
         <div className="shrink-0 border-t border-white/10 p-4">
           <div className="rounded-lg bg-white/[0.05] px-3 py-2.5 border border-white/10">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-white">Phase 1 Foundation</span>
-              <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
+              <span className="text-[11px] font-semibold text-white">{roleMeta.shortLabel} Portal</span>
+              <span className="h-2 w-2 rounded-full bg-green-400" aria-hidden="true" />
             </div>
             <p className="mt-1 text-[11px] leading-4 text-slate-400">
-              UI Preview · Sample Data Active
+              Interactive Demo DB · Active
             </p>
           </div>
         </div>

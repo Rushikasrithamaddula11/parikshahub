@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Building2,
   ClipboardCheck,
   Play,
-  RefreshCw,
   ShieldAlert,
   Users,
 } from 'lucide-react';
@@ -15,8 +14,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  ErrorState,
-  LoadingState,
   Table,
   TableBody,
   TableCell,
@@ -25,57 +22,39 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui';
-import {
-  getAllocationSummary,
-  triggerAllocationRun,
-  type AllocationSummaryResponse,
-} from '@/lib/examOpsApi';
+import { getShiftMeta, useDemoDb } from '@/data/demoDatabase';
 
 export function AdminAllocationDashboardPage() {
-  const [summary, setSummary] = useState<AllocationSummaryResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
+  const { db, runDemoAllocation } = useDemoDb();
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const loadSummary = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getAllocationSummary('CSE-2026');
-      setSummary(data);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to load live allocation summary.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const shiftSummary = useMemo(() => {
+    return (['D1-S1', 'D1-S2', 'D2-S1'] as const).map((code) => {
+      const ctrs = db.centres.filter((c) => c.shiftCode === code);
+      const totalSeats = ctrs.reduce((s, c) => s + c.totalSeats, 0);
+      const allocatedSeats = ctrs.reduce((s, c) => s + c.allocatedSeats, 0);
+      const meta = getShiftMeta(code);
+      return {
+        shiftCode: code,
+        label: meta.label,
+        examDate: meta.date,
+        totalSeats,
+        allocatedSeats,
+        pct: totalSeats > 0 ? Math.round((allocatedSeats / totalSeats) * 1000) / 10 : 0,
+      };
+    });
+  }, [db.centres]);
 
-  useEffect(() => {
-    void loadSummary();
-  }, [loadSummary]);
+  const eligibleCount = db.candidates.filter((c) => c.applicationStatus === 'APPROVED').length;
+  const allocatedCount = db.allocations.filter((a) => a.status === 'ALLOCATED').length;
+  const waitlistedCount = db.allocations.filter((a) => a.status === 'WAITLISTED').length;
+  const unallocatedCount = Math.max(0, eligibleCount - allocatedCount);
 
-  const handleTriggerRun = async () => {
-    setRunning(true);
-    setError(null);
-    try {
-      await triggerAllocationRun({
-        examCycleCode: 'CSE-2026',
-        triggerBulkAdmitCards: true,
-      });
-      await loadSummary();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Allocation trigger failed (requires EXAM_ADMIN authorization & PostgreSQL).'
-      );
-    } finally {
-      setRunning(false);
-    }
+  const handleRun = () => {
+    const run = runDemoAllocation();
+    setNotice(
+      `Allocation ${run.id} completed (${run.algorithmVersion}). Total allocated: ${run.totalAllocated}, waitlisted: ${run.totalWaitlisted}.`
+    );
   };
 
   return (
@@ -83,155 +62,156 @@ export function AdminAllocationDashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-bold tracking-tight text-navy">
-              Admin Seat Allocation Dashboard
-            </h2>
-            <Badge variant="primary" dot>
-              Demo Data
-            </Badge>
+            <h2 className="text-xl font-bold tracking-tight text-navy">Seat Allocation Dashboard</h2>
+            <Badge variant="success" dot>Interactive Demo DB</Badge>
           </div>
           <p className="mt-0.5 text-[13px] text-navy-500">
-            Synthetic allocation metrics. Actions update only the demonstration view and do not start a real allocation job.
+            Deterministic preference-based allocation respecting ground-floor, scribe, and shift-wise capacity constraints.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={loading}
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-            onClick={() => void loadSummary()}
-          >
-            Refresh
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            isLoading={running}
-            leftIcon={<Play className="h-3.5 w-3.5" />}
-            onClick={() => void handleTriggerRun()}
-          >
-            Run Allocation
-          </Button>
-        </div>
+        <Button size="sm" leftIcon={<Play className="h-3.5 w-3.5" />} onClick={handleRun}>
+          Run Allocation Engine
+        </Button>
       </div>
 
-      {loading && !summary ? (
-        <LoadingState
-          title="Fetching allocation telemetry…"
-          description="Loading the built-in demonstration dataset."
-        />
-      ) : error ? (
-        <ErrorState
-          title="Demo allocation data unavailable"
-          description={error}
-          onRetry={() => void loadSummary()}
-        />
-      ) : summary ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              { label: 'Total Eligible', value: summary.totalEligible, icon: Users, tone: 'neutral' as const },
-              { label: 'Allocated Seats', value: summary.totalAllocated, icon: ClipboardCheck, tone: 'success' as const },
-              { label: 'Waitlisted', value: summary.totalWaitlisted, icon: ShieldAlert, tone: 'warning' as const },
-              { label: 'Unallocated', value: summary.totalUnallocated, icon: Building2, tone: 'danger' as const },
-            ].map((kpi) => {
-              const Icon = kpi.icon;
-              return (
-                <Card key={kpi.label}>
-                  <CardContent className="p-5 flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-[13px] font-medium text-navy-500">{kpi.label}</p>
-                      <p className="mt-2 text-2xl font-bold text-navy tabular-nums">
-                        {kpi.value.toLocaleString()}
-                      </p>
-                    </div>
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+      {notice && (
+        <div role="status" className="rounded-lg border border-green-200 bg-success-50 px-4 py-2.5 text-[13px] text-success-700">
+          {notice}
+        </div>
+      )}
 
-          <div className="grid gap-6 xl:grid-cols-12">
-            <Card className="xl:col-span-8">
-              <CardHeader>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: 'Eligible Applicants', value: eligibleCount, icon: Users },
+          { label: 'Allocated Seats', value: allocatedCount, icon: ClipboardCheck },
+          { label: 'Waitlisted', value: waitlistedCount, icon: ShieldAlert },
+          { label: 'Pending Allocation', value: unallocatedCount, icon: Building2 },
+        ].map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <Card key={kpi.label}>
+              <CardContent className="p-5 flex items-start justify-between">
                 <div>
-                  <CardTitle>Shift-Wise Capacity Utilization</CardTitle>
-                  <CardDescription>
-                    Overall utilization: {summary.utilizationPercent}% ({summary.totalSeatsUsed.toLocaleString()} / {summary.totalCapacity.toLocaleString()} seats)
-                  </CardDescription>
+                  <p className="text-[13px] font-medium text-navy-500">{kpi.label}</p>
+                  <p className="mt-2 text-2xl font-bold text-navy tabular-nums">{kpi.value}</p>
                 </div>
-              </CardHeader>
-              <TableContainer>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Shift</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Allocated</TableHead>
-                      <TableHead>Total Capacity</TableHead>
-                      <TableHead>Utilization</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {summary.shiftSummary.map((shift) => (
-                      <TableRow key={shift.shiftCode}>
-                        <TableCell className="font-medium text-navy">
-                          {shift.shiftLabel} ({shift.shiftCode})
-                        </TableCell>
-                        <TableCell>{shift.examDate}</TableCell>
-                        <TableCell className="tabular-nums">{shift.allocatedSeats.toLocaleString()}</TableCell>
-                        <TableCell className="tabular-nums">{shift.totalSeats.toLocaleString()}</TableCell>
-                        <TableCell>
-                          <Badge variant={shift.utilizationPercent > 90 ? 'warning' : 'success'}>
-                            {shift.utilizationPercent}%
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Card>
-
-            <Card className="xl:col-span-4">
-              <CardHeader>
-                <div>
-                  <CardTitle>Admit Card Pipeline</CardTitle>
-                  <CardDescription>Background worker generation status</CardDescription>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3 text-[13px]">
-                <div className="flex justify-between">
-                  <span className="text-navy-500">Generated (Active)</span>
-                  <span className="font-semibold text-success-700 tabular-nums">{summary.admitCardStats.generated}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-navy-500">Pending / Queued</span>
-                  <span className="font-semibold text-navy tabular-nums">{summary.admitCardStats.pending}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-navy-500">Generating</span>
-                  <span className="font-semibold text-brand tabular-nums">{summary.admitCardStats.generating}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-navy-500">Replaced (Audit)</span>
-                  <span className="font-semibold text-navy-600 tabular-nums">{summary.admitCardStats.replaced}</span>
-                </div>
-                <div className="flex justify-between pt-2 border-t border-surface-border">
-                  <span className="text-navy-500">Failed Jobs (Retry Queue)</span>
-                  <Badge variant={summary.failedJobsCount > 0 ? 'danger' : 'success'}>
-                    {summary.failedJobsCount}
-                  </Badge>
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand">
+                  <Icon className="h-5 w-5" />
                 </div>
               </CardContent>
             </Card>
-          </div>
-        </>
-      ) : null}
+          );
+        })}
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-12">
+        <Card className="xl:col-span-7">
+          <CardHeader>
+            <div>
+              <CardTitle>Shift-Wise Capacity Utilization</CardTitle>
+              <CardDescription>3 shifts across 2 examination days</CardDescription>
+            </div>
+          </CardHeader>
+          <TableContainer>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Shift</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Allocated</TableHead>
+                  <TableHead>Total</TableHead>
+                  <TableHead>Utilization</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {shiftSummary.map((s) => (
+                  <TableRow key={s.shiftCode}>
+                    <TableCell className="font-medium text-navy">{s.label} ({s.shiftCode})</TableCell>
+                    <TableCell className="whitespace-nowrap">{s.examDate}</TableCell>
+                    <TableCell className="tabular-nums">{s.allocatedSeats.toLocaleString()}</TableCell>
+                    <TableCell className="tabular-nums">{s.totalSeats.toLocaleString()}</TableCell>
+                    <TableCell>
+                      <Badge variant={s.pct > 90 ? 'warning' : 'success'}>{s.pct}%</Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Card>
+
+        <Card className="xl:col-span-5">
+          <CardHeader>
+            <div>
+              <CardTitle>Allocation Run Audit History</CardTitle>
+              <CardDescription>Deterministic snapshot hashes</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {db.allocationRuns.map((run) => (
+              <div key={run.id} className="rounded-lg border border-surface-border p-3.5 text-xs space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-navy">{run.id} · Run #{run.runNumber}</span>
+                  <Badge variant="success" dot>{run.status}</Badge>
+                </div>
+                <p className="font-mono text-[11px] text-navy-500">
+                  {run.algorithmVersion} · hash: {run.snapshotHash}
+                </p>
+                <p className="text-navy-700">
+                  Eligible: <strong>{run.totalEligible}</strong> · Allocated: <strong>{run.totalAllocated}</strong> · Waitlisted: <strong>{run.totalWaitlisted}</strong>
+                </p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Allocated Seats ({db.allocations.length})</CardTitle>
+        </CardHeader>
+        <TableContainer>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Candidate</TableHead>
+                <TableHead>Centre & District</TableHead>
+                <TableHead>Shift / Room</TableHead>
+                <TableHead>Pref Used</TableHead>
+                <TableHead>Accessibility</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {db.allocations.map((a) => (
+                <TableRow key={a.id}>
+                  <TableCell>
+                    <div className="font-medium text-navy">{a.candidateName}</div>
+                    <div className="font-mono text-[11px] text-navy-500">{a.applicationNo}</div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="font-medium text-navy">{a.centreName}</div>
+                    <div className="text-[11px] font-mono text-navy-500">{a.centreCode} · {a.districtCode}</div>
+                  </TableCell>
+                  <TableCell className="text-xs whitespace-nowrap">
+                    <div>{a.examDate} ({a.shiftCode})</div>
+                    <div className="font-mono text-navy-500">{a.roomCode} / {a.seatNumber}</div>
+                  </TableCell>
+                  <TableCell><Badge variant="neutral">Pref #{a.preferenceRankUsed}</Badge></TableCell>
+                  <TableCell>
+                    <div className="flex gap-1">
+                      {a.assignedGroundFloor && <Badge variant="primary">GF</Badge>}
+                      {a.assignedScribeRoom && <Badge variant="warning">Scribe</Badge>}
+                      {!a.assignedGroundFloor && !a.assignedScribeRoom && <span className="text-xs text-navy-400">Standard</span>}
+                    </div>
+                  </TableCell>
+                  <TableCell><Badge variant="success" dot>{a.status}</Badge></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Card>
     </div>
   );
 }
