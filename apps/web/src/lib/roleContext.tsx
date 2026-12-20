@@ -1,13 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-export type PortalRole =
-  | 'CANDIDATE'
-  | 'HELPDESK_AGENT'
-  | 'EXAM_CONTROLLER'
-  | 'FINANCE_ADMIN'
-  | 'EVALUATION_ADMIN'
-  | 'SYSTEM_ADMIN'
-  | 'DEPARTMENT_OFFICER';
+export type PortalRole = 'STUDENT' | 'ADMIN' | 'SUPER_ADMIN';
 
 export interface RoleDefinition {
   id: PortalRole;
@@ -18,92 +11,52 @@ export interface RoleDefinition {
   initials: string;
   description: string;
   homePath: string;
-  badgeVariant: 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
+  badgeVariant: 'primary' | 'success' | 'danger';
 }
 
 export const ROLE_DEFINITIONS: Record<PortalRole, RoleDefinition> = {
-  CANDIDATE: {
-    id: 'CANDIDATE',
-    label: 'Candidate',
-    shortLabel: 'Candidate',
+  STUDENT: {
+    id: 'STUDENT',
+    label: 'Student',
+    shortLabel: 'Student',
     userName: 'Aarav Kulkarni',
     email: 'aarav.k@example.in',
     initials: 'AK',
-    description: 'Applies, pays fees, downloads admit card, checks results & raises tickets.',
-    homePath: '/dashboard',
+    description: 'Manage your own application, payment, admit card, results & support tickets.',
+    homePath: '/student/dashboard',
     badgeVariant: 'primary',
   },
-  HELPDESK_AGENT: {
-    id: 'HELPDESK_AGENT',
-    label: 'Helpdesk Agent',
-    shortLabel: 'Helpdesk',
-    userName: 'Meera Support',
-    email: 'helpdesk@parikshahub.gov.in',
-    initials: 'MS',
-    description: 'Handles candidate tickets, payment queries, escalations & SLA tracking.',
-    homePath: '/dashboard/helpdesk',
-    badgeVariant: 'warning',
-  },
-  EXAM_CONTROLLER: {
-    id: 'EXAM_CONTROLLER',
-    label: 'Exam Controller',
-    shortLabel: 'Controller',
+  ADMIN: {
+    id: 'ADMIN',
+    label: 'Admin',
+    shortLabel: 'Admin',
     userName: 'Dr. R. Deshmukh',
-    email: 'controller@parikshahub.gov.in',
-    initials: 'RD',
-    description: 'Manages centres, capacity, shifts, seat allocation & admit cards.',
-    homePath: '/dashboard',
-    badgeVariant: 'primary',
-  },
-  FINANCE_ADMIN: {
-    id: 'FINANCE_ADMIN',
-    label: 'Finance Administrator',
-    shortLabel: 'Finance',
-    userName: 'Priya Menon',
-    email: 'finance@parikshahub.gov.in',
-    initials: 'PM',
-    description: 'Manages payments, waivers, reconciliation, objections & refunds.',
-    homePath: '/dashboard/payments',
+    email: 'admin@parikshahub.gov.in',
+    initials: 'AD',
+    description: 'Operate applications, payments, centres, allocation, evaluation & results.',
+    homePath: '/admin/dashboard',
     badgeVariant: 'success',
   },
-  EVALUATION_ADMIN: {
-    id: 'EVALUATION_ADMIN',
-    label: 'Evaluation Administrator',
-    shortLabel: 'Evaluation',
-    userName: 'Prof. S. Iyer',
-    email: 'evaluation@parikshahub.gov.in',
-    initials: 'SI',
-    description: 'Manages scanning, manual review, answer keys, scoring, merit list & results.',
-    homePath: '/dashboard/scanning',
-    badgeVariant: 'primary',
-  },
-  SYSTEM_ADMIN: {
-    id: 'SYSTEM_ADMIN',
-    label: 'System Administrator',
-    shortLabel: 'SysAdmin',
-    userName: 'Vikram Admin',
-    email: 'sysadmin@parikshahub.gov.in',
-    initials: 'VA',
-    description: 'Manages platform health, users, roles, queues, audit logs & integrations.',
-    homePath: '/dashboard',
+  SUPER_ADMIN: {
+    id: 'SUPER_ADMIN',
+    label: 'Super Admin',
+    shortLabel: 'Super Admin',
+    userName: 'Vikram Mehta',
+    email: 'superadmin@parikshahub.gov.in',
+    initials: 'SA',
+    description: 'Control admins, roles, permissions, system health, queues & audit logs.',
+    homePath: '/super-admin/dashboard',
     badgeVariant: 'danger',
-  },
-  DEPARTMENT_OFFICER: {
-    id: 'DEPARTMENT_OFFICER',
-    label: 'Department Officer',
-    shortLabel: 'Department',
-    userName: 'R. Verma (Revenue)',
-    email: 'dept.revenue@gov.in',
-    initials: 'RV',
-    description: 'Verifies selection notifications, candidate records & department acknowledgements.',
-    homePath: '/dashboard/departments',
-    badgeVariant: 'success',
   },
 };
 
-export const ALL_ROLES = Object.values(ROLE_DEFINITIONS);
+export const ALL_ROLES: RoleDefinition[] = [
+  ROLE_DEFINITIONS.STUDENT,
+  ROLE_DEFINITIONS.ADMIN,
+  ROLE_DEFINITIONS.SUPER_ADMIN,
+];
 
-const ROLE_STORAGE_KEY = 'parikshahub_active_role_v1';
+const ROLE_STORAGE_KEY = 'parikshahub_3role_v1';
 
 interface RoleContextValue {
   role: PortalRole;
@@ -120,7 +73,7 @@ function readInitialRole(): PortalRole {
   } catch {
     // ignore
   }
-  return 'SYSTEM_ADMIN';
+  return 'STUDENT';
 }
 
 export function RoleProvider({ children }: { children: ReactNode }) {

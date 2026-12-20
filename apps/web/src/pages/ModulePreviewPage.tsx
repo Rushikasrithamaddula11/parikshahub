@@ -36,9 +36,7 @@ export function ModulePreviewPage() {
             icon={<Icon className="h-5 w-5" />}
             title={`${item?.label ?? 'Module'} workflow is intentionally unimplemented in Phase 1`}
             description={
-              item?.service
-                ? `This module will connect to ${item.service} via src/lib/apiClient.ts once Phase 2 domain APIs, Prisma migrations, and RabbitMQ consumers are approved.`
-                : 'Backend workflow implementation begins in Phase 2 upon approval.'
+              'Backend workflow implementation begins in Phase 2 upon approval of the domain APIs, Prisma migrations, and RabbitMQ consumers.'
             }
             action={
               <div className="flex flex-wrap justify-center gap-2.5">

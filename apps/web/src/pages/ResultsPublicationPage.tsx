@@ -39,7 +39,7 @@ export function ResultsPublicationPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const isPublished = db.publication.status === 'PUBLISHED';
-  const canManage = role === 'EVALUATION_ADMIN' || role === 'SYSTEM_ADMIN';
+  const canManage = role === 'ADMIN';
   const ranked = [...db.candidates]
     .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999))
     .filter((c) => {
@@ -91,7 +91,7 @@ export function ResultsPublicationPage() {
         </div>
       )}
 
-      {!isPublished && role === 'CANDIDATE' ? (
+      {!isPublished && role === 'STUDENT' ? (
         <Card className="border-amber-200 bg-warning-50/50">
           <CardContent className="p-10 text-center space-y-3">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-warning-100 text-warning-700">

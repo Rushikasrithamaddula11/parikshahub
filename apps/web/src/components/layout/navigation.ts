@@ -12,6 +12,8 @@ import {
   LifeBuoy,
   MessageSquareWarning,
   ScanLine,
+  ShieldCheck,
+  UserCircle2,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -21,7 +23,6 @@ export interface NavItem {
   label: string;
   to: string;
   icon: LucideIcon;
-  service?: string;
   description: string;
   allowedRoles: PortalRole[];
 }
@@ -31,180 +32,96 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-const ALL_STAFF: PortalRole[] = [
-  'HELPDESK_AGENT',
-  'EXAM_CONTROLLER',
-  'FINANCE_ADMIN',
-  'EVALUATION_ADMIN',
-  'SYSTEM_ADMIN',
-  'DEPARTMENT_OFFICER',
+const STUDENT_NAV: NavGroup[] = [
+  {
+    title: 'My Portal',
+    items: [
+      { label: 'Dashboard', to: '/student/dashboard', icon: LayoutDashboard, description: 'View your exam status at a glance.', allowedRoles: ['STUDENT'] },
+      { label: 'My Profile', to: '/student/profile', icon: UserCircle2, description: 'View and update your personal details.', allowedRoles: ['STUDENT'] },
+      { label: 'My Application', to: '/student/application', icon: FileText, description: 'Apply and track your application status.', allowedRoles: ['STUDENT'] },
+      { label: 'Payment', to: '/student/payment', icon: CreditCard, description: 'Pay examination fee and view receipts.', allowedRoles: ['STUDENT'] },
+      { label: 'Admit Card', to: '/student/admit-card', icon: IdCard, description: 'Download your admit card and QR code.', allowedRoles: ['STUDENT'] },
+      { label: 'Answer Key & Objections', to: '/student/objections', icon: FileKey2, description: 'View answer keys and submit objections.', allowedRoles: ['STUDENT'] },
+      { label: 'My Results', to: '/student/results', icon: Award, description: 'View your normalised marks and merit rank.', allowedRoles: ['STUDENT'] },
+      { label: 'Help & Support', to: '/student/support', icon: LifeBuoy, description: 'Create and track your support tickets.', allowedRoles: ['STUDENT'] },
+    ],
+  },
 ];
 
-export const NAV_GROUPS: NavGroup[] = [
+const ADMIN_NAV: NavGroup[] = [
   {
     title: 'Overview',
     items: [
-      {
-        label: 'Dashboard',
-        to: '/dashboard',
-        icon: LayoutDashboard,
-        description: 'Role-aware operational overview backed by the interactive demo database.',
-        allowedRoles: ['CANDIDATE', ...ALL_STAFF],
-      },
+      { label: 'Admin Dashboard', to: '/admin/dashboard', icon: LayoutDashboard, description: 'Examination operations overview.', allowedRoles: ['ADMIN'] },
     ],
   },
   {
-    title: 'Application & Payment',
+    title: 'Candidates & Finance',
     items: [
-      {
-        label: 'Candidate Registration',
-        to: '/dashboard/register',
-        icon: Users,
-        service: 'application-service',
-        description: 'Register candidate profile, select 3 district preferences, accessibility & fee waiver.',
-        allowedRoles: ['CANDIDATE', 'EXAM_CONTROLLER', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'Applications',
-        to: '/dashboard/applications',
-        icon: FileText,
-        service: 'application-service',
-        description: 'Review candidate submissions, eligibility verification, and application status.',
-        allowedRoles: ['CANDIDATE', 'HELPDESK_AGENT', 'EXAM_CONTROLLER', 'FINANCE_ADMIN', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'Payments',
-        to: '/dashboard/payments',
-        icon: CreditCard,
-        service: 'application-service',
-        description: 'Idempotent ₹500 fee ledger, webhook simulator, fee waivers, and audit history.',
-        allowedRoles: ['CANDIDATE', 'HELPDESK_AGENT', 'FINANCE_ADMIN', 'SYSTEM_ADMIN'],
-      },
+      { label: 'Applications', to: '/admin/applications', icon: Users, description: 'Manage candidate applications and eligibility.', allowedRoles: ['ADMIN'] },
+      { label: 'Payments', to: '/admin/payments', icon: CreditCard, description: 'Reconciliation, waivers, and payment audit trail.', allowedRoles: ['ADMIN'] },
     ],
   },
   {
-    title: 'Exam Operations',
+    title: 'Examination',
     items: [
-      {
-        label: 'Exam Centres',
-        to: '/dashboard/centres',
-        icon: Building2,
-        service: 'exam-operations-service',
-        description: 'Venue registry, shift-wise capacity matrices, and accessibility readiness.',
-        allowedRoles: ['EXAM_CONTROLLER', 'HELPDESK_AGENT', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'Seat Allocation',
-        to: '/dashboard/allocation',
-        icon: ClipboardCheck,
-        service: 'exam-operations-service',
-        description: 'Deterministic seat allocation runs, preference fallback, and capacity utilization.',
-        allowedRoles: ['CANDIDATE', 'EXAM_CONTROLLER', 'HELPDESK_AGENT', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'Admit Cards',
-        to: '/dashboard/admit-cards',
-        icon: IdCard,
-        service: 'exam-operations-service',
-        description: 'Admit card preview, revision history, high-priority reissue, and public QR verification.',
-        allowedRoles: ['CANDIDATE', 'EXAM_CONTROLLER', 'HELPDESK_AGENT', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'Sheet Scanning',
-        to: '/dashboard/scanning',
-        icon: ScanLine,
-        service: 'exam-operations-service',
-        description: 'Chunked batch uploads, resume interrupted batches, and manual review queue.',
-        allowedRoles: ['EVALUATION_ADMIN', 'EXAM_CONTROLLER', 'HELPDESK_AGENT', 'SYSTEM_ADMIN'],
-      },
+      { label: 'Exam Centres', to: '/admin/centres', icon: Building2, description: 'Manage districts, centres, shifts and capacity.', allowedRoles: ['ADMIN'] },
+      { label: 'Seat Allocation', to: '/admin/allocation', icon: ClipboardCheck, description: 'Run deterministic seat allocation.', allowedRoles: ['ADMIN'] },
+      { label: 'Admit Cards', to: '/admin/admit-cards', icon: IdCard, description: 'Generate, reissue and verify QR codes.', allowedRoles: ['ADMIN'] },
     ],
   },
   {
     title: 'Evaluation & Results',
     items: [
-      {
-        label: 'Answer Keys',
-        to: '/dashboard/answer-keys',
-        icon: FileKey2,
-        service: 'evaluation-service',
-        description: 'Versioned provisional/final answer keys, multi-correct & dropped questions.',
-        allowedRoles: ['CANDIDATE', 'EVALUATION_ADMIN', 'HELPDESK_AGENT', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'Objections',
-        to: '/dashboard/objections',
-        icon: MessageSquareWarning,
-        service: 'evaluation-service',
-        description: 'Candidate question challenges, ₹100 fee status, review decisions & refunds.',
-        allowedRoles: ['CANDIDATE', 'FINANCE_ADMIN', 'EVALUATION_ADMIN', 'HELPDESK_AGENT', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'Scoring & Normalisation',
-        to: '/dashboard/scoring',
-        icon: FileText,
-        service: 'evaluation-service',
-        description: 'Shift-wise mean/stdDev statistics, z-score normalisation, and raw vs normalised marks.',
-        allowedRoles: ['EVALUATION_ADMIN', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'Results Publication',
-        to: '/dashboard/results',
-        icon: Award,
-        service: 'evaluation-service',
-        description: 'Readiness checklist, scheduled IST release, merit list, and revision audit history.',
-        allowedRoles: ['CANDIDATE', 'EVALUATION_ADMIN', 'EXAM_CONTROLLER', 'DEPARTMENT_OFFICER', 'SYSTEM_ADMIN'],
-      },
+      { label: 'Sheet Scanning', to: '/admin/scanning', icon: ScanLine, description: 'Scanning batches and manual review queue.', allowedRoles: ['ADMIN'] },
+      { label: 'Answer Keys', to: '/admin/answer-keys', icon: FileKey2, description: 'Versioned answer keys and dropped questions.', allowedRoles: ['ADMIN'] },
+      { label: 'Objections', to: '/admin/objections', icon: MessageSquareWarning, description: 'Review challenges and process refunds.', allowedRoles: ['ADMIN'] },
+      { label: 'Scoring & Normalisation', to: '/admin/scoring', icon: FileText, description: 'Shift statistics and normalised marks.', allowedRoles: ['ADMIN'] },
+      { label: 'Results & Merit List', to: '/admin/results', icon: Award, description: 'Readiness checks, publication and revisions.', allowedRoles: ['ADMIN'] },
     ],
   },
   {
-    title: 'Support & System',
+    title: 'Support & Delivery',
     items: [
-      {
-        label: 'Helpdesk',
-        to: '/dashboard/helpdesk',
-        icon: LifeBuoy,
-        service: 'support-service',
-        description: 'Support tickets, SLA tracking, internal staff notes, and escalations.',
-        allowedRoles: ['CANDIDATE', 'HELPDESK_AGENT', 'EXAM_CONTROLLER', 'FINANCE_ADMIN', 'EVALUATION_ADMIN', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'Notifications',
-        to: '/dashboard/notifications',
-        icon: BellRing,
-        service: 'notification-service',
-        description: 'SMS, Email & WhatsApp channel status, delivery queue, and retry actions.',
-        allowedRoles: ['CANDIDATE', 'HELPDESK_AGENT', 'FINANCE_ADMIN', 'EVALUATION_ADMIN', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'Departments',
-        to: '/dashboard/departments',
-        icon: Building2,
-        service: 'notification-service',
-        description: 'Selection notification deliveries and authorised candidate result verification.',
-        allowedRoles: ['DEPARTMENT_OFFICER', 'EVALUATION_ADMIN', 'SYSTEM_ADMIN'],
-      },
-      {
-        label: 'System Health',
-        to: '/dashboard/health',
-        icon: Activity,
-        description: 'Service health telemetry, worker queues, and RBAC permission matrix.',
-        allowedRoles: ['SYSTEM_ADMIN', 'EXAM_CONTROLLER', 'EVALUATION_ADMIN'],
-      },
+      { label: 'Notifications', to: '/admin/notifications', icon: BellRing, description: 'SMS, WhatsApp and email delivery status.', allowedRoles: ['ADMIN'] },
+      { label: 'Helpdesk Tickets', to: '/admin/helpdesk', icon: LifeBuoy, description: 'Resolve and escalate candidate tickets.', allowedRoles: ['ADMIN'] },
+      { label: 'Departments', to: '/admin/departments', icon: Building2, description: 'Selection notifications and verification.', allowedRoles: ['ADMIN'] },
     ],
   },
 ];
 
-export const ALL_NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
+const SUPER_ADMIN_NAV: NavGroup[] = [
+  {
+    title: 'Platform',
+    items: [
+      { label: 'System Dashboard', to: '/super-admin/dashboard', icon: LayoutDashboard, description: 'Platform-wide overview and status.', allowedRoles: ['SUPER_ADMIN'] },
+      { label: 'Users & Admins', to: '/super-admin/users', icon: Users, description: 'Create, update, activate and deactivate accounts.', allowedRoles: ['SUPER_ADMIN'] },
+      { label: 'Roles & Permissions', to: '/super-admin/roles', icon: ShieldCheck, description: 'Manage RBAC permissions across 3 roles.', allowedRoles: ['SUPER_ADMIN'] },
+      { label: 'System Health', to: '/super-admin/health', icon: Activity, description: 'Monitor services, workers and queues.', allowedRoles: ['SUPER_ADMIN'] },
+      { label: 'Audit Logs', to: '/super-admin/audit', icon: FileText, description: 'Review security and administrative audit logs.', allowedRoles: ['SUPER_ADMIN'] },
+    ],
+  },
+];
+
+export const NAV_BY_ROLE: Record<PortalRole, NavGroup[]> = {
+  STUDENT: STUDENT_NAV,
+  ADMIN: ADMIN_NAV,
+  SUPER_ADMIN: SUPER_ADMIN_NAV,
+};
+
+export const ALL_NAV_ITEMS: NavItem[] = [
+  ...STUDENT_NAV,
+  ...ADMIN_NAV,
+  ...SUPER_ADMIN_NAV,
+].flatMap((g) => g.items);
 
 export function getNavGroupsForRole(role: PortalRole): NavGroup[] {
-  return NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => item.allowedRoles.includes(role)),
-  })).filter((group) => group.items.length > 0);
+  return NAV_BY_ROLE[role];
 }
 
 export function canRoleAccessPath(role: PortalRole, pathname: string): boolean {
-  const match = ALL_NAV_ITEMS.find((item) => item.to === pathname);
-  if (!match) return true;
-  return match.allowedRoles.includes(role);
+  if (pathname.startsWith('/student/')) return role === 'STUDENT';
+  if (pathname.startsWith('/admin/')) return role === 'ADMIN';
+  if (pathname.startsWith('/super-admin/')) return role === 'SUPER_ADMIN';
+  return true;
 }
