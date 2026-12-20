@@ -156,7 +156,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'System Health',
         to: '/dashboard/health',
         icon: Activity,
-        description: 'Live health probe against local backend services and infrastructure readiness.',
+        description: 'Synthetic presentation statuses; no live services are contacted.',
       },
     ],
   },

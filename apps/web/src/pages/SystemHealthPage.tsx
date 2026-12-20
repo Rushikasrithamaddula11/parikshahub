@@ -39,11 +39,7 @@ export function SystemHealthPage() {
         <div>
           <h2 className="text-xl font-bold tracking-tight text-navy">System Health</h2>
           <p className="mt-0.5 text-[13px] text-navy-500">
-            Live browser probes against the three local backend service{' '}
-            <code className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-xs">
-              /health
-            </code>{' '}
-            endpoints. No simulated statuses are shown here.
+            Simulated service statuses for presentation only. This page does not contact backend services.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -57,15 +53,15 @@ export function SystemHealthPage() {
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
             onClick={() => void runHealthChecks()}
           >
-            Re-check Services
+            Refresh Demo Status
           </Button>
         </div>
       </div>
 
       {loading && results.length === 0 ? (
         <LoadingState
-          title="Probing backend services…"
-          description="Calling /health on application-service (4001), exam-operations-service (4002), and evaluation-service (4003)."
+          title="Loading demo statuses…"
+          description="Reading synthetic service status values."
         />
       ) : (
         <div className="grid gap-5 md:grid-cols-3">
@@ -86,11 +82,11 @@ export function SystemHealthPage() {
                       variant={isOk ? 'success' : isDegraded ? 'warning' : 'danger'}
                       dot
                     >
-                      {isOk ? 'Online' : isDegraded ? 'Degraded' : 'Offline'}
+                      {result?.simulated ? 'Simulated' : isOk ? 'Online' : isDegraded ? 'Degraded' : 'Offline'}
                     </Badge>
                   </div>
                   <CardDescription className="font-mono text-[11px] truncate w-full">
-                    {endpoint.baseUrl}/health
+                    Demo status only
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4 flex-1">

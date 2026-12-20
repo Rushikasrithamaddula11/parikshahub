@@ -1,12 +1,10 @@
 /**
  * Typed API Client for PARIKSHAHUB Application & Payment Service (Phase 2).
  *
- * Calls the real backend endpoints on VITE_APPLICATION_API_URL (default :4001).
- * Never substitutes mock data when requests fail or PostgreSQL is offline.
+ * Demo-only client. No browser request is sent to application-service.
  */
 
-const APPLICATION_API_BASE =
-  import.meta.env.VITE_APPLICATION_API_URL ?? 'http://localhost:4001';
+let demoCandidateId = 'demo-candidate-001';
 
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER' | 'UNDISCLOSED';
 export type CandidateCategory = 'GENERAL' | 'OBC_NCL' | 'SC' | 'ST' | 'EWS';
@@ -93,66 +91,11 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function requestJson<TResponse>(path: string, init: RequestInit): Promise<TResponse> {
-  let response: Response;
-  try {
-    response = await fetch(`${APPLICATION_API_BASE}${path}`, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(init.headers ?? {}),
-      },
-    });
-  } catch {
-    throw new ApiRequestError(
-      `Unable to reach application-service at ${APPLICATION_API_BASE}. Ensure the service is running locally.`,
-      0,
-      'NETWORK_ERROR'
-    );
-  }
-
-  const body = (await response.json().catch(() => null)) as
-    | {
-        data?: TResponse;
-        error?: {
-          code?: string;
-          message?: string;
-          details?: Array<{ path: string; message: string }>;
-        };
-      }
-    | null;
-
-  if (!response.ok) {
-    throw new ApiRequestError(
-      body?.error?.message ?? `Request failed with HTTP ${response.status}`,
-      response.status,
-      body?.error?.code ?? 'API_ERROR',
-      body?.error?.details
-    );
-  }
-
-  if (!body || body.data === undefined) {
-    throw new ApiRequestError('Unexpected empty response from server', response.status, 'INVALID_RESPONSE');
-  }
-
-  return body.data;
+export async function registerCandidate(payload: RegisterCandidateRequest): Promise<PublicCandidateResponse> {
+  demoCandidateId = `demo-${crypto.randomUUID()}`;
+  return { id: demoCandidateId, registrationNo: 'DEMO-REG-10482', emailMasked: payload.email.replace(/^(.).+(@.*)$/, '$1***$2'), phoneMasked: `******${payload.phone.slice(-4)}`, profile: { fullName: payload.profile.fullName, dateOfBirth: payload.profile.dateOfBirth, category: payload.profile.category, city: payload.profile.city, state: payload.profile.state } };
 }
 
-export function registerCandidate(
-  payload: RegisterCandidateRequest
-): Promise<PublicCandidateResponse> {
-  return requestJson<PublicCandidateResponse>('/api/candidates', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export function submitApplication(
-  payload: SubmitApplicationRequest
-): Promise<SubmittedApplicationResponse> {
-  return requestJson<SubmittedApplicationResponse>('/api/applications', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+export async function submitApplication(payload: SubmitApplicationRequest): Promise<SubmittedApplicationResponse> {
+  return { id: `demo-app-${crypto.randomUUID()}`, applicationNo: 'DEMO-APP-2026-04821', examCycleCode: payload.examCycleCode, status: 'SUBMITTED (DEMO)', feeAmountPaise: payload.feeWaiver ? 0 : 50000, feeWaived: Boolean(payload.feeWaiver), submittedAt: new Date().toISOString() };
 }

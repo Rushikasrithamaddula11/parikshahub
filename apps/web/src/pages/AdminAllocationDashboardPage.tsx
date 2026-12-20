@@ -87,15 +87,11 @@ export function AdminAllocationDashboardPage() {
               Admin Seat Allocation Dashboard
             </h2>
             <Badge variant="primary" dot>
-              Live API
+              Demo Data
             </Badge>
           </div>
           <p className="mt-0.5 text-[13px] text-navy-500">
-            Reads live deterministic allocation metrics from{' '}
-            <code className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-xs">
-              exam-operations-service
-            </code>
-            . Never displays hardcoded mock data on errors.
+            Synthetic allocation metrics. Actions update only the demonstration view and do not start a real allocation job.
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
@@ -123,12 +119,12 @@ export function AdminAllocationDashboardPage() {
       {loading && !summary ? (
         <LoadingState
           title="Fetching allocation telemetry…"
-          description="Requesting /api/allocations/summary from exam-operations-service (port 4002)."
+          description="Loading the built-in demonstration dataset."
         />
       ) : error ? (
         <ErrorState
-          title="Live allocation data unavailable"
-          description={`${error} Ensure PostgreSQL is running, migrations are applied, and an EXAM_ADMIN auth context is configured.`}
+          title="Demo allocation data unavailable"
+          description={error}
           onRetry={() => void loadSummary()}
         />
       ) : summary ? (

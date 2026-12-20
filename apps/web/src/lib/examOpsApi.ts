@@ -1,12 +1,8 @@
 /**
  * Typed API Client for PARIKSHAHUB Exam Operations Service (Phase 3).
  *
- * Calls real endpoints on VITE_EXAM_OPS_API_URL (default http://localhost:4002).
- * Never substitutes mock data when services or PostgreSQL are unavailable.
+ * Demo-only client. No browser request is sent to exam-operations-service.
  */
-
-const EXAM_OPS_BASE =
-  import.meta.env.VITE_EXAM_OPS_API_URL ?? 'http://localhost:4002';
 
 export interface AllocationSummaryResponse {
   totalEligible: number;
@@ -90,68 +86,25 @@ export interface QrVerifyResponse {
   message?: string;
 }
 
-async function fetchExamOps<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${EXAM_OPS_BASE}${path}`, {
-      ...init,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        ...(init?.headers ?? {}),
-      },
-    });
-  } catch {
-    throw new Error(`Unable to reach exam-operations-service at ${EXAM_OPS_BASE}.`);
-  }
-
-  const body = (await response.json().catch(() => null)) as
-    | { data?: T; error?: { code?: string; message?: string } }
-    | null;
-
-  if (!response.ok) {
-    throw new Error(
-      body?.error?.message ?? `Request failed (${response.status})`
-    );
-  }
-  if (!body || body.data === undefined) {
-    throw new Error('Unexpected empty response from exam-operations-service.');
-  }
-  return body.data;
-}
-
-export function getAllocationSummary(examCycleCode?: string): Promise<AllocationSummaryResponse> {
-  const qs = examCycleCode ? `?examCycleCode=${encodeURIComponent(examCycleCode)}` : '';
-  return fetchExamOps<AllocationSummaryResponse>(`/api/allocations/summary${qs}`);
+export async function getAllocationSummary(_examCycleCode?: string): Promise<AllocationSummaryResponse> {
+  return { totalEligible: 1240, totalAllocated: 1186, totalWaitlisted: 32, totalUnallocated: 22, totalCapacity: 1300, totalSeatsUsed: 1186, utilizationPercent: 91.2, shiftSummary: [{ shiftCode:'S1',shiftLabel:'Morning',examDate:'2026-08-18',totalSeats:650,allocatedSeats:612,utilizationPercent:94.2 },{shiftCode:'S2',shiftLabel:'Afternoon',examDate:'2026-08-18',totalSeats:650,allocatedSeats:574,utilizationPercent:88.3}],latestRun:{id:'demo-run-42',examCycleCode:'CSE-2026',runNumber:3,algorithmVersion:'demo-v1',status:'COMPLETED (DEMO)',totalRequested:1240,totalAllocated:1186,totalWaitlisted:32,totalUnallocated:22,createdAt:'2026-06-10T09:30:00.000Z'},admitCardStats:{pending:54,generating:0,generated:1124,failed:8,replaced:6},failedJobsCount:2};
 }
 
 export function triggerAllocationRun(payload: {
   examCycleCode: string;
   triggerBulkAdmitCards?: boolean;
 }) {
-  return fetchExamOps<{ run: { id: string; status: string }; idempotentReuse: boolean }>(
-    '/api/allocations/run',
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }
-  );
+  return Promise.resolve({ run: { id: `demo-${payload.examCycleCode.toLowerCase()}-run-43`, status: 'QUEUED (DEMO)' }, idempotentReuse: false });
 }
 
 export function getAdmitCardStatus(candidateId: string): Promise<AdmitCardStatusResponse> {
-  return fetchExamOps<AdmitCardStatusResponse>(
-    `/api/admit-cards/status/${encodeURIComponent(candidateId)}`
-  );
+  return Promise.resolve({ candidateId, allocationStatus:'ALLOCATED (DEMO)', allocation:{id:'demo-allocation-17',examCycleCode:'CSE-2026',districtCode:'MH-PUN',centreName:'Pune Central Examination Centre',centreCode:'PUN-014',centreAddress:'Shivajinagar, Pune',examDate:'2026-08-18',shiftLabel:'Morning Shift',reportingTime:'08:00',examTime:'09:00',roomCode:'B-12',seatNumber:'042',assignedGroundFloor:false,assignedScribeRoom:false},admitCard:{id:'demo-card-17',admitCardNumber:'DEMO-2026-00017',rollNumber:'2600017',status:'ACTIVE (DEMO)',currentVersion:2,photoVersion:1,qrToken:'DEMO-QR-2600017',generatedAt:'2026-06-12T10:00:00.000Z'},historyCount:2 });
 }
 
 export function verifyQrTokenApi(token: string): Promise<QrVerifyResponse> {
-  return fetchExamOps<QrVerifyResponse>(
-    `/api/admit-cards/verify/${encodeURIComponent(token)}`
-  );
+  return Promise.resolve({valid:token.startsWith('DEMO-')||token.includes('demo'),status:'DEMO',candidateNameMasked:'A*** K***',admitCardNumber:'DEMO-2026-00017',examDate:'2026-08-18',shift:'Morning Shift',centreName:'Pune Central Examination Centre',cardRevision:2,message:'Synthetic demonstration verification; no official credential was checked.'});
 }
 
 export function getAdmitCardDownloadUrl(admitCardId: string) {
-  return fetchExamOps<{ downloadUrl: string; expiresInSeconds: number }>(
-    `/api/admit-cards/${encodeURIComponent(admitCardId)}/download`
-  );
+  return Promise.resolve({ downloadUrl: `#demo-admit-card-${encodeURIComponent(admitCardId)}`, expiresInSeconds: 0 });
 }

@@ -191,12 +191,11 @@ export function CandidateApplicationPage() {
             Candidate Registration & Application
           </h2>
           <p className="mt-0.5 text-[13px] text-navy-500">
-            Wired directly to <code className="rounded bg-surface-muted px-1.5 py-0.5 text-xs font-mono">application-service</code> APIs.
-            No mock data is returned on failure.
+            Explore the registration flow using synthetic candidate and application records. Nothing is submitted to a backend.
           </p>
         </div>
         <Badge variant="primary" dot>
-          Live API Form
+          Demo Form
         </Badge>
       </div>
 
@@ -257,7 +256,7 @@ export function CandidateApplicationPage() {
             <div>
               <CardTitle>Step 1 — Register Candidate</CardTitle>
               <CardDescription>
-                Calls <code className="font-mono text-[11px]">POST /api/candidates</code> with strict Zod validation and transactional outbox publishing.
+                This local demo validates the form and creates a synthetic candidate record.
               </CardDescription>
             </div>
           </CardHeader>
@@ -317,7 +316,7 @@ export function CandidateApplicationPage() {
             <div>
               <CardTitle>Step 2 — Exam Application & District Preferences</CardTitle>
               <CardDescription>
-                Candidate: <span className="font-mono font-medium text-navy">{candidate.registrationNo}</span> · Calls <code className="font-mono text-[11px]">POST /api/applications</code>
+                Demo candidate: <span className="font-mono font-medium text-navy">{candidate.registrationNo}</span> · Application number is synthetic.
               </CardDescription>
             </div>
             <Badge variant="success" dot>

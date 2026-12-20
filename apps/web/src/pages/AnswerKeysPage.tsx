@@ -59,7 +59,7 @@ export function AnswerKeysPage() {
             Answer Key Versioning & Scoring Preview
           </h2>
           <Badge variant="primary" dot>
-            Live API
+            Demo Calculator
           </Badge>
         </div>
         <p className="mt-0.5 text-[13px] text-navy-500">
@@ -72,10 +72,10 @@ export function AnswerKeysPage() {
           <div>
             <CardTitle className="flex items-center gap-2">
               <FileKey2 className="h-4 w-4 text-brand" />
-              Live Scoring Rules Verification
+              Sample Scoring Rules
             </CardTitle>
             <CardDescription>
-              Calls <code className="font-mono text-[11px]">POST /api/scoring/preview</code> on evaluation-service (port 4003).
+              Scores the sample answers locally in your browser.
             </CardDescription>
           </div>
         </CardHeader>

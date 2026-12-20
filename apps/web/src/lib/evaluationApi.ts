@@ -1,12 +1,8 @@
 /**
  * Typed API Client for PARIKSHAHUB Evaluation & Scanning Service (Phase 4).
  *
- * Calls real endpoints on VITE_EVALUATION_API_URL (default http://localhost:4003).
- * Never substitutes mock data when services or PostgreSQL are offline.
+ * Demo-only client. No browser request is sent to evaluation-service.
  */
-
-const EVAL_API_BASE =
-  import.meta.env.VITE_EVALUATION_API_URL ?? 'http://localhost:4003';
 
 export interface ScanningSummaryResponse {
   totalBatches: number;
@@ -36,48 +32,19 @@ export interface ScoringPreviewResponse {
   droppedCount: number;
 }
 
-async function fetchEval<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${EVAL_API_BASE}${path}`, {
-      ...init,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        ...(init?.headers ?? {}),
-      },
-    });
-  } catch {
-    throw new Error(`Unable to reach evaluation-service at ${EVAL_API_BASE}.`);
-  }
-
-  const body = (await response.json().catch(() => null)) as
-    | { data?: T; error?: { code?: string; message?: string } }
-    | null;
-
-  if (!response.ok) {
-    throw new Error(body?.error?.message ?? `Request failed (${response.status})`);
-  }
-  if (!body || body.data === undefined) {
-    throw new Error('Unexpected empty response from evaluation-service.');
-  }
-  return body.data;
-}
-
 export function getScanningSummary(): Promise<ScanningSummaryResponse> {
-  return fetchEval<ScanningSummaryResponse>('/api/scanning/summary');
+  return Promise.resolve({totalBatches:28,uploadingBatches:2,completedBatches:23,failedBatches:1,duplicateBatchesDetected:2,totalSheetsReceived:18420,processedSheets:16908,pendingReviewCount:37});
 }
 
 export function getEvaluationSummary(): Promise<EvaluationSummaryResponse> {
-  return fetchEval<EvaluationSummaryResponse>('/api/evaluation/summary');
+  return Promise.resolve({sheetsAwaitingEvaluation:1512,scoredSheets:16908,failedSheets:14,activeScoringJobs:3,totalAnswerKeys:8,latestKeyVersionNo:4});
 }
 
 export function previewScoringCalculation(payload: {
   rules: Array<{ questionNo: number; acceptedOptions: string[]; isDropped: boolean }>;
   responses: Record<string, string | null>;
 }): Promise<ScoringPreviewResponse> {
-  return fetchEval<ScoringPreviewResponse>('/api/scoring/preview', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  let rawScore=0,correctCount=0,wrongCount=0,blankCount=0,droppedCount=0;
+  for(const rule of payload.rules){const answer=payload.responses[String(rule.questionNo)];if(rule.isDropped){rawScore+=1;droppedCount++;}else if(!answer){blankCount++;}else if(rule.acceptedOptions.includes(answer)){rawScore+=1;correctCount++;}else{rawScore-=0.25;wrongCount++;}}
+  return Promise.resolve({rawScore:Number(rawScore.toFixed(2)),correctCount,wrongCount,blankCount,droppedCount});
 }

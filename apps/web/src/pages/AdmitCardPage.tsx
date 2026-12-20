@@ -90,7 +90,7 @@ export function AdmitCardPage() {
             Admit Card & QR Verification
           </h2>
           <Badge variant="primary" dot>
-            Live API
+            Demo Data
           </Badge>
         </div>
         <p className="mt-0.5 text-[13px] text-navy-500">
@@ -104,7 +104,7 @@ export function AdmitCardPage() {
           <div>
             <CardTitle>Candidate Admit Card Lookup</CardTitle>
             <CardDescription>
-              Calls <code className="font-mono text-[11px]">GET /api/admit-cards/status/:candidateId</code>
+              Shows a synthetic admit-card example; no candidate record is requested.
             </CardDescription>
           </div>
         </CardHeader>
@@ -219,7 +219,7 @@ export function AdmitCardPage() {
               Public QR Token Verification
             </CardTitle>
             <CardDescription>
-              Calls <code className="font-mono text-[11px]">GET /api/admit-cards/verify/:token</code> — returns safe masked verification fields only.
+              Checks the demo token locally and returns synthetic verification details.
             </CardDescription>
           </div>
         </CardHeader>

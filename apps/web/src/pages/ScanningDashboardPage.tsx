@@ -51,7 +51,7 @@ export function ScanningDashboardPage() {
           <div className="flex items-center gap-2.5">
             <h2 className="text-xl font-bold tracking-tight text-navy">Scanning Hub Dashboard</h2>
             <Badge variant="primary" dot>
-              Live API
+              Demo Data
             </Badge>
           </div>
           <p className="mt-0.5 text-[13px] text-navy-500">
@@ -72,12 +72,12 @@ export function ScanningDashboardPage() {
       {loading && !summary ? (
         <LoadingState
           title="Loading scanning hub metrics…"
-          description="Requesting /api/scanning/summary from evaluation-service (port 4003)."
+          description="Loading the built-in synthetic scanning dataset."
         />
       ) : error ? (
         <ErrorState
-          title="Scanning hub data unavailable"
-          description={`${error} Configure PostgreSQL DATABASE_URL for evaluation-service to activate live ingestion persistence.`}
+          title="Demo scanning data unavailable"
+          description={error}
           onRetry={() => void load()}
         />
       ) : summary ? (
