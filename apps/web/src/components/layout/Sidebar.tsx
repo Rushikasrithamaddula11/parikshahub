@@ -88,7 +88,7 @@ export function Sidebar({
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  end={item.to === '/dashboard'}
+                  end={item.to.endsWith('/dashboard')}
                   onClick={onCloseMobile}
                   title={collapsed && !isMobile ? item.label : undefined}
                   className={({ isActive }) =>

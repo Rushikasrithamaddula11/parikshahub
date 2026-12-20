@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChevronDown, LogOut, Menu, RotateCcw, Search, Shield, UserCheck } from 'lucide-react';
 import { Badge } from '@/components/ui';
 import { useDemoDb } from '@/data/demoDatabase';
@@ -12,6 +12,7 @@ interface HeaderProps {
 
 export function Header({ onOpenMobileMenu }: HeaderProps) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { role, roleMeta, setRole } = useRole();
   const { resetDemoDb } = useDemoDb();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -19,6 +20,8 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
 
   const currentItem =
     ALL_NAV_ITEMS.find((item) => item.to === pathname) ?? ALL_NAV_ITEMS[0];
+  const notificationsPath = role === 'ADMIN' ? '/admin/notifications' : roleMeta.homePath;
+  const systemPath = role === 'SUPER_ADMIN' ? '/super-admin/health' : roleMeta.homePath;
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
@@ -83,7 +86,11 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
           <select
             aria-label="Switch active role"
             value={role}
-            onChange={(e) => setRole(e.target.value as typeof role)}
+          onChange={(e) => {
+            const nextRole = e.target.value as typeof role;
+            setRole(nextRole);
+            navigate(ALL_ROLES.find((r) => r.id === nextRole)!.homePath);
+          }}
             className="h-9 rounded-lg border border-surface-border bg-surface-canvas px-2.5 text-xs font-medium text-navy focus:border-brand focus:bg-white focus:outline-none"
           >
             {ALL_ROLES.map((r) => (
@@ -95,7 +102,7 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
         </label>
 
         <Link
-          to="/dashboard/notifications"
+          to={notificationsPath}
           aria-label="View notifications"
           className="relative rounded-lg p-2 text-navy-600 hover:bg-surface-muted hover:text-navy transition-colors"
         >
@@ -148,7 +155,7 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
                 Reset Demo Database
               </button>
               <Link
-                to="/dashboard/health"
+                to={systemPath}
                 role="menuitem"
                 onClick={() => setMenuOpen(false)}
                 className="flex items-center gap-2.5 px-3.5 py-2 text-[13px] text-navy-700 hover:bg-surface-canvas transition-colors"

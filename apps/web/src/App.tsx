@@ -15,6 +15,7 @@ import { ExamCentresPage } from '@/pages/ExamCentresPage';
 import { HelpdeskPage } from '@/pages/HelpdeskPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { ModulePreviewPage } from '@/pages/ModulePreviewPage';
 import { DepartmentOperationsPage, NotificationOperationsPage } from '@/pages/NotificationOperationsPage';
 import { ObjectionsPage } from '@/pages/ObjectionsPage';
 import { PaymentsPage } from '@/pages/PaymentsPage';
@@ -71,6 +72,7 @@ export function App() {
               <Route path="admit-card" element={<RoleProtected><AdmitCardPage /></RoleProtected>} />
               <Route path="objections" element={<RoleProtected><AnswerKeysPage /></RoleProtected>} />
               <Route path="support" element={<RoleProtected><HelpdeskPage /></RoleProtected>} />
+              <Route path="*" element={<RoleProtected><ModulePreviewPage /></RoleProtected>} />
             </Route>
 
             <Route path="/admin" element={<DashboardLayout />}>
@@ -95,6 +97,10 @@ export function App() {
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<RoleProtected><SystemHealthPage /></RoleProtected>} />
               <Route path="health" element={<RoleProtected><SystemHealthPage /></RoleProtected>} />
+              <Route path="users" element={<RoleProtected><ModulePreviewPage /></RoleProtected>} />
+              <Route path="roles" element={<RoleProtected><ModulePreviewPage /></RoleProtected>} />
+              <Route path="audit" element={<RoleProtected><ModulePreviewPage /></RoleProtected>} />
+              <Route path="*" element={<RoleProtected><ModulePreviewPage /></RoleProtected>} />
             </Route>
 
             <Route path="/dashboard" element={<DashboardLayout />}>

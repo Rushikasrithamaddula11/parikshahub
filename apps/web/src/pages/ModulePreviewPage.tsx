@@ -2,9 +2,11 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, CalendarClock } from 'lucide-react';
 import { Badge, Button, Card, CardContent, EmptyState } from '@/components/ui';
 import { ALL_NAV_ITEMS } from '@/components/layout/navigation';
+import { useRole } from '@/lib/roleContext';
 
 export function ModulePreviewPage() {
   const { pathname } = useLocation();
+  const { roleMeta } = useRole();
   const item = ALL_NAV_ITEMS.find((nav) => nav.to === pathname);
   const Icon = item?.icon ?? CalendarClock;
 
@@ -23,7 +25,7 @@ export function ModulePreviewPage() {
               'This workflow module is scheduled for implementation after Phase 1 approval.'}
           </p>
         </div>
-        <Link to="/dashboard">
+        <Link to={roleMeta.homePath}>
           <Button variant="outline" size="sm" leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}>
             Back to Dashboard
           </Button>
@@ -42,10 +44,10 @@ export function ModulePreviewPage() {
             }
             action={
               <div className="flex flex-wrap justify-center gap-2.5">
-                <Link to="/dashboard">
+                <Link to={roleMeta.homePath}>
                   <Button size="sm">View Overview Preview</Button>
                 </Link>
-                <Link to="/dashboard/health">
+                <Link to={roleMeta.id === 'SUPER_ADMIN' ? '/super-admin/health' : roleMeta.homePath}>
                   <Button variant="outline" size="sm">
                     Check System Health
                   </Button>
