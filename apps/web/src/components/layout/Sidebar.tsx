@@ -1,8 +1,9 @@
 import { NavLink } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { useRole } from '@/lib/roleContext';
 import { BrandLogo } from './BrandLogo';
-import { NAV_GROUPS } from './navigation';
+import { getNavGroupsForRole } from './navigation';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -17,6 +18,9 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
+  const { role, roleMeta } = useRole();
+  const navGroups = getNavGroupsForRole(role);
+
   const content = (isMobile: boolean) => (
     <div className="flex h-full flex-col bg-navy text-slate-300">
       {/* Brand header */}
@@ -71,7 +75,7 @@ export function Sidebar({
         aria-label="Primary"
         className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-subtle"
       >
-        {NAV_GROUPS.map((group) => (
+        {navGroups.map((group) => (
           <div key={group.title} className="space-y-1">
             {(!collapsed || isMobile) && (
               <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500">
